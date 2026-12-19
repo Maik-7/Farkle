@@ -25,7 +25,11 @@ body{margin:0;background:var(--bg);color:var(--ink);font:1.0625rem/1.5 "Alegreya
 main{max-width:70rem;margin:0 auto;padding:1.25rem max(1rem,4vw) 2.5rem}
 @media (min-width:600px) and (max-aspect-ratio:1/1){main{max-width:46rem}}
 @media (min-width:821px) and (min-aspect-ratio:1/1){main{max-width:58rem;padding:1.25rem max(1rem,2.5vw) 2.5rem}}
-header{display:flex;align-items:baseline;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:1rem}
+header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:1rem}
+.hright{display:flex;align-items:center;gap:.75rem}
+.snd{appearance:none;border:0;width:2.75rem;height:2.75rem;border-radius:999px;display:grid;place-items:center;background:rgba(0,0,0,.28);color:var(--brass);padding:0}
+.snd svg{width:1.4rem;height:1.4rem}
+.snd[aria-pressed="false"]{color:var(--muted)}
 h1{font:400 clamp(2.5rem,7vw,3.625rem)/1.05 "Pirata One",Georgia,serif;margin:0;color:var(--brass);letter-spacing:.01em}
 h2{font:400 1.75rem/1.1 "Pirata One",Georgia,serif;margin:0;color:var(--brass)}
 .tag{color:var(--muted);margin:0}
@@ -58,8 +62,15 @@ button{font:700 1.0625rem "Alegreya Sans",system-ui,sans-serif;cursor:pointer}
 .or{color:var(--muted);text-align:center;font-size:.9375rem}
 .msg{background:rgba(0,0,0,.28);border-radius:.75rem;padding:.625rem .875rem;margin:0;font-size:.9375rem}
 .msg:empty{display:none}
-.showcase{background:radial-gradient(ellipse at 50% 40%,var(--felt),var(--felt2));border-radius:1.75rem;border:.625rem solid var(--wood2);min-height:16.25rem;display:grid;place-items:center;padding:1.5rem;box-shadow:inset 0 0 2.5rem rgba(0,0,0,.5)}
-.showcase .dice{justify-content:center}
+/* Quadratischer Würfeltisch: Filz mit Holzrand. So groß wie möglich, aber Knöpfe bleiben ohne Scrollen sichtbar */
+.tray{position:relative;width:min(100%,max(16rem,calc(100vh - var(--below,18rem))));aspect-ratio:1/1;margin:0 auto;
+  background:radial-gradient(ellipse at 50% 42%,var(--felt),var(--felt2));border:.75rem solid var(--wood2);border-radius:1.5rem;
+  box-shadow:inset 0 0 2.5rem rgba(0,0,0,.55),inset 0 0 0 1px rgba(0,0,0,.4),0 .75rem 1.5rem rgba(0,0,0,.35)}
+@media(max-width:480px){.tray{border-width:.5rem}}
+.hero .tray{--below:11rem;cursor:pointer}
+.field{position:absolute;inset:0;container-type:inline-size;--s:calc(100cqw / 6.5)}
+.overlay{position:absolute;left:8%;right:8%;top:50%;transform:translateY(-50%);pointer-events:none;z-index:20}
+.hint{position:absolute;left:0;right:0;bottom:.6rem;text-align:center;font-size:.8125rem;color:rgba(246,236,220,.5);pointer-events:none}
 /* Lobby */
 .code{font:800 2rem/1 "Alegreya Sans",system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--bone);background:rgba(0,0,0,.3);border-radius:.75rem;padding:.5rem .75rem .5rem 1rem}
 .plist{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
@@ -84,23 +95,19 @@ button{font:700 1.0625rem "Alegreya Sans",system-ui,sans-serif;cursor:pointer}
 .modal .panel{width:min(100%,27.5rem)}
 .b.danger{background:var(--bad);color:#2b0d08;box-shadow:0 .1875rem 0 #a5463a}
 /* Spieltisch */
-.table{background:radial-gradient(ellipse at 50% 35%,var(--felt),var(--felt2));border:.75rem solid var(--wood2);border-radius:1.875rem;padding:clamp(.875rem,3vw,1.625rem);box-shadow:inset 0 0 3.125rem rgba(0,0,0,.55),0 1rem 2.125rem rgba(0,0,0,.4);display:grid;gap:1rem}
-@media(max-width:480px){.table{border-width:.5rem}}
+.table{background:var(--wood);border-radius:1.375rem;padding:clamp(.875rem,2.5vw,1.25rem);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 .875rem 1.875rem rgba(0,0,0,.35);display:grid;gap:.875rem}
 .turnline{display:flex;justify-content:space-between;align-items:baseline;gap:.625rem;flex-wrap:wrap}
 .turnline b{font:400 1.875rem/1.1 "Pirata One",Georgia,serif;color:var(--bone)}
 .pot{font-weight:800;color:var(--brass);font-size:1.25rem}
-.dice{display:flex;flex-wrap:wrap;gap:calc(var(--s) * .32);min-height:calc(var(--s) + 1.75rem);align-items:center;padding:.5rem 0 .625rem}
-/* Würfelgröße passt sich dem Platz auf dem Tisch an: 6 Würfel + Abstände = 7,6 Würfelbreiten, immer in einer Reihe */
-.tablebox{--s:clamp(2.125rem,9.6vw,4rem)}
-@media (min-width:821px) and (min-aspect-ratio:1/1){.tablebox{--s:clamp(2.125rem,4.2vw,4rem)}}
-@supports (width:1cqw){.tablebox{container-type:inline-size;--s:clamp(1.75rem,calc(100cqw / 7.8),5.25rem)}}
-.die{--h:calc(var(--s) / 2);width:var(--s);height:var(--s);perspective:700px;border-radius:18%;transition:transform .15s;position:relative;background:none;border:0;padding:0}
-.die.sel{transform:translateY(-.625rem)}
-.die.sel::after{content:"";position:absolute;inset:-.4375rem;border-radius:24%;border:.1875rem solid var(--brass);box-shadow:0 0 1.125rem rgba(226,173,75,.6)}
+/* Würfel liegen frei auf dem Tisch: Mitte bei left/top, eigene Drehung (--r). Größe --s = Tischbreite / 6,5 (per Skript) */
+.field .die{--h:calc(var(--s) / 2);position:absolute;width:var(--s);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--s) / -2);background:none;border:0;padding:0;border-radius:18%}
+.dz,.rz{display:block;width:100%;height:100%}
+.rz{position:relative;perspective:700px;transform:rotate(var(--r,0deg));transition:transform .15s}
+.rz::before{content:"";position:absolute;inset:6%;border-radius:22%;box-shadow:calc(var(--s) * .06) calc(var(--s) * .12) calc(var(--s) * .2) rgba(0,0,0,.55);pointer-events:none}
+.die.sel{z-index:10}
+.die.sel .rz{transform:rotate(var(--r,0deg)) scale(1.12)}
+.die.sel .rz::after{content:"";position:absolute;inset:-.4375rem;border-radius:24%;border:.1875rem solid var(--brass);box-shadow:0 0 1.125rem rgba(226,173,75,.6)}
 .die.can{cursor:pointer}
-.die::before{content:"";position:absolute;left:6%;right:6%;bottom:-16%;height:26%;background:radial-gradient(closest-side,rgba(0,0,0,.5),transparent);pointer-events:none}
-.die.toss{animation:toss 1.05s cubic-bezier(.25,.7,.35,1) backwards}
-@keyframes toss{0%{transform:translateY(-70%) scale(1.12)}50%{transform:translateY(5%) scale(.98)}70%{transform:translateY(-6%)}86%{transform:translateY(1%)}100%{transform:none}}
 .cube{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform 1.05s cubic-bezier(.2,.65,.3,1)}
 .fc{position:absolute;inset:0;border-radius:12%;background:var(--bone);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:14%;gap:2%;-webkit-backface-visibility:hidden;backface-visibility:hidden;
   box-shadow:inset 0 calc(var(--s,2.5rem) * -.065) 0 rgba(0,0,0,.14),inset 0 calc(var(--s,2.5rem) * .03) 0 rgba(255,255,255,.6)}
@@ -131,6 +138,8 @@ button{font:700 1.0625rem "Alegreya Sans",system-ui,sans-serif;cursor:pointer}
 .banner{border-radius:.875rem;padding:.75rem 1rem;font-weight:800;font-size:1.1875rem;text-align:center;animation:pop .35s 1s both}
 .banner.bad{background:rgba(0,0,0,.4);color:var(--bad)}
 .banner.good{background:rgba(226,173,75,.18);color:var(--brass)}
+.overlay .banner{box-shadow:0 .5rem 1.5rem rgba(0,0,0,.5);border:1px solid rgba(255,138,122,.35)}
+.overlay .banner.bad{background:rgba(28,10,7,.88)}
 @keyframes pop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
 .log{color:var(--muted);font-size:.9375rem;margin:0;min-height:1.375rem}
 /* Punktestand */
@@ -147,19 +156,22 @@ summary{cursor:pointer;font-weight:700;min-height:2.75rem;display:flex;align-ite
 .rules b{color:var(--brass);text-align:right}
 .winner{text-align:center;display:grid;gap:.625rem;padding:.5rem 0}
 .winner .big{font:400 clamp(2.25rem,7vw,3.25rem)/1.05 "Pirata One",Georgia,serif;color:var(--brass)}
-@media (prefers-reduced-motion:reduce){.cube{transition:none}.die.toss{animation:none}.banner{animation:none}.bar span{transition:none}}
+@media (prefers-reduced-motion:reduce){.cube{transition:none}.banner{animation:none}.bar span{transition:none}}
 </style>
 </head>
 <body>
 <main>
   <header>
     <h1>Farkle</h1>
-    <p class="tag">2 bis 16 Spieler</p>
+    <div class="hright">
+      <p class="tag">2 bis 16 Spieler</p>
+      <button class="snd" id="snd" type="button" aria-pressed="true" aria-label="Soundeffekte"></button>
+    </div>
   </header>
 
   <!-- Startseite -->
   <section id="v-home" class="hero">
-    <div class="showcase tablebox"><div class="dice" id="demo"></div></div>
+    <div class="tray" title="Tippen zum Würfeln"><div class="hint">Tippen zum Würfeln</div><div class="field" id="demo"></div></div>
     <div class="panel stack">
       <h2>An den Tisch setzen</h2>
       <label class="f">Dein Name
@@ -229,10 +241,9 @@ summary{cursor:pointer;font-weight:700;min-height:2.75rem;display:flex;align-ite
 
   <!-- Spiel -->
   <section id="v-game" class="grid2 hidden">
-    <div class="table tablebox">
+    <div class="table">
       <div class="turnline"><b id="g-turn"></b><span class="pot" id="g-pot"></span></div>
-      <div class="dice" id="g-dice" aria-label="Gewürfelte Würfel"></div>
-      <div id="g-banner"></div>
+      <div class="tray"><div class="field" id="g-dice" aria-label="Gewürfelte Würfel"></div><div class="overlay" id="g-banner"></div></div>
       <div class="selinfo" id="g-sel"></div>
       <div class="controls" id="g-controls">
         <button class="b" id="g-roll">Würfeln</button>
@@ -307,20 +318,72 @@ function cubeHTML(d, start) {
 }
 function flatHTML(d) { return `<div class="flat${d.j ? ' jk' : ''}"><div class="fc">${faceHTML(d.v, d.j)}</div></div>`; }
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-// Rollt einen Würfel von seiner jetzigen Lage aus weiter, bis Wert v oben liegt – ohne Sprung
-function spin(el, v, i = 0) {
-  const cube = el.querySelector('.cube');
+
+/* ---------- Würfel auf dem Tisch ---------- */
+// Jeder Würfel bekommt beim Wurf eine Stelle auf dem Tisch (x, y von 0 bis 1) und eine Drehung r.
+// Der Gastgeber legt sie fest, damit alle dasselbe Bild sehen. Würfel berühren sich nie.
+const DIE_FRAC = 1 / 6.5; // Würfelbreite im Verhältnis zur Tischbreite
+function placeDice(ds) {
+  const m = DIE_FRAC * 0.75 + 0.02, dmin = DIE_FRAC * 1.55, pts = [];
+  for (const d of ds) {
+    let x = 0, y = 0, ok = false;
+    for (let k = 0; k < 400 && !ok; k++) {
+      x = m + Math.random() * (1 - 2 * m); y = m + Math.random() * (1 - 2 * m);
+      ok = pts.every(p => Math.hypot(p[0] - x, p[1] - y) >= dmin);
+    }
+    if (!ok) { const g = pts.length; x = 0.2 + (g % 3) * 0.3; y = 0.3 + Math.floor(g / 3) * 0.4; } // Notlösung: Raster
+    pts.push([x, y]);
+    d.x = Math.round(x * 1000) / 1000; d.y = Math.round(y * 1000) / 1000; d.r = Math.round(Math.random() * 90 - 45);
+  }
+  return ds;
+}
+function dieHTML(d, i, start, demo) {
+  const x = d.x != null ? d.x : 0.2 + (i % 3) * 0.3, y = d.y != null ? d.y : 0.3 + Math.floor(i / 3) * 0.4;
+  const tag = demo ? 'div' : 'button';
+  const attrs = demo ? '' : ` data-i="${i}" aria-label="Würfel ${i + 1}: ${d.j && d.v === 1 ? 'Totenkopf' : d.v}"`;
+  return `<${tag} class="die${d.j ? ' jk' : ''}"${attrs} style="left:${(x * 100).toFixed(1)}%;top:${(y * 100).toFixed(1)}%">` +
+    `<span class="dz"><span class="rz" style="--r:${d.r || 0}deg">${cubeHTML(d, start)}</span></span></${tag}>`;
+}
+// Würfelgröße = Tischbreite / 6,5. Das macht das CSS (Container-Einheiten); nur ältere Browser brauchen dieses Skript
+const CQ = !!(window.CSS && CSS.supports && CSS.supports('width', '1cqw'));
+function fitField(f) { if (CQ) return; const w = f.clientWidth; if (w) f.style.setProperty('--s', (w * DIE_FRAC).toFixed(1) + 'px'); }
+{
+  const fields = [...document.querySelectorAll('.field')];
+  if (window.ResizeObserver) { const ro = new ResizeObserver(es => es.forEach(e => fitField(e.target))); fields.forEach(f => ro.observe(f)); }
+  addEventListener('resize', () => fields.forEach(fitField));
+  fields.forEach(fitField);
+}
+// Wurf: Der Würfel fliegt von oberhalb des Tisches herein (groß = hoch in der Luft), dreht sich dabei,
+// schlägt kurz vor seinem Platz auf, springt noch einmal ab und bleibt liegen – mit dem richtigen Wert oben.
+function throwIn(el, v, i) {
+  const cube = el.querySelector('.cube'), dz = el.querySelector('.dz'), rz = el.querySelector('.rz');
   const [x, y] = SHOW[v];
-  if (reduce) { cube.style.transform = `rotateX(${x}deg) rotateY(${y}deg)`; cube.dataset.rx = x; cube.dataset.ry = y; return; }
+  if (reduce || !dz.animate) { cube.style.transform = `rotateX(${x}deg) rotateY(${y}deg)`; cube.dataset.rx = x; cube.dataset.ry = y; return; }
   const up = (cur, t, min) => t + 360 * Math.ceil((cur + min - t) / 360);
-  const nx = up(+cube.dataset.rx || 0, x, 540 + Math.random() * 360);
-  const ny = up(+cube.dataset.ry || 0, y, 540 + Math.random() * 360);
+  const nx = up(+cube.dataset.rx || 0, x, 540 + Math.random() * 360), ny = up(+cube.dataset.ry || 0, y, 540 + Math.random() * 360);
   cube.dataset.rx = nx; cube.dataset.ry = ny;
-  el.classList.remove('toss');
-  void el.offsetWidth; // Lage übernehmen, damit die Drehung von hier aus startet
-  el.style.animationDelay = cube.style.transitionDelay = i * 60 + 'ms';
-  el.classList.add('toss');
+  const delay = i * 70, dur = 1100, L = el.parentNode.clientWidth || 300;
+  void cube.offsetWidth; // Startlage übernehmen
+  cube.style.transitionDelay = delay + 'ms';
   cube.style.transform = `rotateX(${nx}deg) rotateY(${ny}deg)`;
+  const fx = parseFloat(el.style.left) / 100, fy = parseFloat(el.style.top) / 100;
+  const sx = 0.5 + (Math.random() - 0.5) * 0.6, sy = -0.3 - Math.random() * 0.2; // Abwurf oberhalb des Tisches
+  const dx = (sx - fx) * L, dy = (sy - fy) * L;
+  const T = (k, sc) => `translate(${(dx * k).toFixed(1)}px,${(dy * k).toFixed(1)}px) scale(${sc})`;
+  dz.animate([
+    { transform: T(1, 1.9), offset: 0, easing: 'cubic-bezier(.45,.05,.7,1)' },
+    { transform: T(0.16, 1), offset: 0.5, easing: 'cubic-bezier(.2,.6,.4,1)' },   // Aufprall
+    { transform: T(0.06, 1.13), offset: 0.66, easing: 'cubic-bezier(.6,0,.8,.5)' }, // Abpraller
+    { transform: T(0, 1), offset: 0.8, easing: 'ease-out' },                        // liegt
+    { transform: T(0, 1), offset: 1 }
+  ], { duration: dur, delay, fill: 'backwards' });
+  const r = parseFloat(rz.style.getPropertyValue('--r')) || 0, spinZ = (Math.random() < 0.5 ? -1 : 1) * (180 + Math.random() * 270);
+  rz.animate([
+    { transform: `rotate(${r + spinZ}deg)` },
+    { transform: `rotate(${r + spinZ * 0.12}deg)`, offset: 0.5 },
+    { transform: `rotate(${r}deg)`, offset: 0.82 },
+    { transform: `rotate(${r}deg)` }
+  ], { duration: dur, delay, easing: 'ease-out', fill: 'backwards' });
 }
 
 /* ================= Punkte ================= */
@@ -569,12 +632,12 @@ function doRoll(sel) {
     const s = scoreDice(picked);
     if (s <= 0) return;
     N.turnPts += s;
-    N.kept.push({ d: picked, s });
+    N.kept.push({ d: picked.map(d => ({ v: d.v, j: d.j })), s });
     N.jk = Math.max(0, N.jk - picked.filter(d => d.j).length); // zur Seite gelegte Totenköpfe sind für diese Runde weg
     n = N.dice.length - picked.length;
     if (n === 0) { n = 6; N.jk = N.settings.joker; N.log = `${N.players[N.cur].name} hat alle Würfel gewertet – nochmal alle sechs!`; }
   } else return;
-  N.dice = rollDice(n, Math.min(N.jk, n));
+  N.dice = placeDice(rollDice(n, Math.min(N.jk, n)));
   N.rollId++; N.sel = [];
   if (!hasScore(N.dice)) {
     N.sub = 'farkle';
@@ -590,7 +653,7 @@ function doBank(sel) {
   if (s <= 0) return;
   const p = N.players[N.cur], total = N.turnPts + s;
   p.score += total;
-  N.kept.push({ d: picked, s }); N.turnPts = total; N.dice = []; N.sel = [];
+  N.kept.push({ d: picked.map(d => ({ v: d.v, j: d.j })), s }); N.turnPts = total; N.dice = []; N.sel = [];
   N.log = `${p.name} sichert ${total} Punkte.`;
   if (p.score >= N.settings.target) { N.phase = 'over'; N.winner = p.id; push(); return; }
   nextTurn();
@@ -709,7 +772,13 @@ function hello() { send({ t: 'hello' }); }
 
 function cleanState(m) {
   const n = (v, max = 1e6) => Math.max(0, Math.min(max, Number(v) | 0));
-  const die = d => ({ v: Math.min(6, Math.max(1, n(d && d.v, 6))), j: !!(d && d.j) });
+  const fl = (v, lo, hi) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null; };
+  const die = d => {
+    const o = { v: Math.min(6, Math.max(1, n(d && d.v, 6))), j: !!(d && d.j) };
+    const x = fl(d && d.x, 0, 1), y = fl(d && d.y, 0, 1);
+    if (x != null && y != null) { o.x = x; o.y = y; o.r = fl(d.r, -90, 90) || 0; } // Lage auf dem Tisch
+    return o;
+  };
   const s = m.settings || {};
   return {
     sid: String(m.sid), v: n(m.v, 1e9), phase: ['lobby', 'play', 'over'].includes(m.phase) ? m.phase : 'lobby',
@@ -734,6 +803,7 @@ function doAction(a) {
 function toggleDie(i) {
   if (!myTurn() || N.sub !== 'choose') return;
   localSel = localSel.includes(i) ? localSel.filter(k => k !== i) : [...localSel, i];
+  SFX.play(localSel.includes(i) ? 'pick' : 'unpick');
   if (isHost()) { N.sel = localSel.slice(); push(); }
   else { send({ t: 'act', a: 'sel', sel: localSel, rollId: N.rollId }); render(); }
 }
@@ -745,6 +815,104 @@ function fromHash() {
   let h = null; try { h = JSON.parse(sessionStorage.getItem('wt-host') || 'null'); } catch (e) {}
   if (h && h.code === m[1] && h.N) hostLobby(m[1], h.N); // Gastgeber hat neu geladen
   else joinLobby(m[1]);
+}
+
+/* ================= Soundeffekte ================= */
+// Alle Geräusche werden live im Browser erzeugt (Web Audio) – keine Musik, keine Audiodateien.
+const SFX = (() => {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  let ctx = null, out = null, noise = null;
+  let on = store.get('wt-sound', true);
+  const r = (a, b) => a + Math.random() * (b - a);
+  function ready() {
+    if (!on || !AC) return false;
+    if (!ctx) {
+      try { ctx = new AC(); } catch (e) { return false; }
+      const comp = ctx.createDynamicsCompressor(), vol = ctx.createGain();
+      vol.gain.value = 0.6; comp.connect(vol); vol.connect(ctx.destination); out = comp;
+      noise = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate);
+      const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ctx.state !== 'running') { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+    return true;
+  }
+  // kurzes gefiltertes Rauschen: Klacken von Holz und Würfeln
+  function hit(t, f, q, dur, gain) {
+    const s = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noise; s.playbackRate.value = r(0.85, 1.15);
+    bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(bp); bp.connect(g); g.connect(out); s.start(t, Math.random() * 0.3); s.stop(t + dur + 0.02);
+  }
+  // ein Ton mit schnellem Anschlag und Ausklang, optional gleitend zu f2
+  function tone(t, f, dur, gain, type = 'sine', f2 = 0) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02);
+  }
+  const clack = (t, g) => { hit(t, r(1800, 3200), r(4, 8), r(0.04, 0.07), 0.5 * g); tone(t, r(480, 850), 0.05, 0.16 * g, 'triangle'); };
+  const S = {
+    // Würfel klappern im Wurf und landen passend zur Animation auf dem Tisch (Aufprall, Abpraller, Liegenbleiben)
+    roll(n) {
+      const t = ctx.currentTime;
+      for (let k = 0; k < 7; k++) hit(t + k * r(0.035, 0.055), r(2500, 4000), 3, 0.03, 0.15);
+      // Aufprall bei 50 % der Flugzeit (1,1 s), Abpraller landet bei 80 % – je Würfel 70 ms versetzt
+      for (let i = 0; i < n; i++) { const t0 = t + 0.55 + i * 0.07 + r(-0.01, 0.01); clack(t0, 1); clack(t0 + r(0.31, 0.35), 0.45); clack(t0 + r(0.4, 0.46), 0.15); }
+    },
+    pick() { const t = ctx.currentTime; tone(t, 1400, 0.05, 0.2, 'triangle'); hit(t, 3000, 6, 0.03, 0.18); },
+    unpick() { const t = ctx.currentTime; tone(t, 880, 0.05, 0.16, 'triangle'); },
+    coins(k) {
+      const t = ctx.currentTime;
+      for (let i = 0; i < k; i++) { const ti = t + i * r(0.06, 0.09), f = r(2300, 3400); tone(ti, f, 0.35, 0.1); tone(ti, f * 1.5, 0.22, 0.05); hit(ti, 6000, 2, 0.04, 0.1); }
+    },
+    farkle() { const t = ctx.currentTime; tone(t, 311, 0.28, 0.2, 'triangle', 294); tone(t + 0.3, 233, 0.6, 0.22, 'triangle', 175); hit(t + 0.3, 220, 1, 0.25, 0.22); },
+    hot() { const t = ctx.currentTime; [784, 988, 1175, 1568].forEach((f, i) => tone(t + i * 0.07, f, 0.3, 0.12)); },
+    turn() { const t = ctx.currentTime; tone(t, 880, 0.35, 0.11); tone(t + 0.13, 1319, 0.5, 0.11); },
+    join() { tone(ctx.currentTime, 520, 0.14, 0.15, 'sine', 820); },
+    leave() { tone(ctx.currentTime, 700, 0.16, 0.13, 'sine', 420); },
+    start() { const t = ctx.currentTime; [196, 393, 589, 782].forEach((f, i) => tone(t, f, 1.6 - i * 0.3, 0.16 / (i + 1))); },
+    win(mine) {
+      const t = ctx.currentTime, g = mine ? 1 : 0.55;
+      [523, 659, 784].forEach((f, i) => { tone(t + i * 0.11, f, 0.45, 0.14 * g, 'triangle'); tone(t + i * 0.11, f * 2, 0.35, 0.04 * g); });
+      tone(t + 0.33, 1047, 1.2, 0.15 * g, 'triangle'); tone(t + 0.33, 1568, 1, 0.05 * g);
+      for (let i = 0; i < 6; i++) tone(t + 0.45 + i * 0.08, r(2500, 3600), 0.3, 0.05 * g);
+    }
+  };
+  if (AC) for (const ev of ['click', 'touchend', 'keydown']) addEventListener(ev, () => { if (on) ready(); }, { passive: true }); // Browser erlauben Ton erst nach einer Berührung
+  return {
+    play(name, ...a) { if (ready()) { try { S[name](...a); } catch (e) {} } },
+    get on() { return on; },
+    set(v) { on = !!v; store.set('wt-sound', on); if (!on && ctx) { try { ctx.suspend(); } catch (e) {} } }
+  };
+})();
+const later = (f, ms) => setTimeout(f, ms);
+
+// Spielt passende Geräusche, wenn sich der Spielstand ändert – bei allen Mitspielern gleich
+let snap = null;
+function sfxCheck() {
+  if (!net || !N) { snap = null; return; }
+  const cp = N.players[N.cur];
+  const s = { sid: N.sid, phase: N.phase, rollId: N.rollId, n: N.dice.length, sub: N.sub, curId: cp ? cp.id : '', winner: N.winner,
+    ids: N.players.map(p => p.id), scores: {}, sel: (N.sel || []).length };
+  for (const p of N.players) s.scores[p.id] = p.score;
+  const p = snap; snap = s;
+  if (!p || p.sid !== s.sid) return; // erster Blick auf den Tisch: still
+  if (p.phase !== 'play' && s.phase === 'play') { SFX.play('start'); if (s.curId === myId) later(() => SFX.play('turn'), 900); return; }
+  if (p.phase === 'play' && s.phase === 'over') { SFX.play('coins', 5); later(() => SFX.play('win', s.winner === myId), 350); return; }
+  if (s.phase === 'lobby') { if (s.ids.length > p.ids.length) SFX.play('join'); else if (s.ids.length < p.ids.length) SFX.play('leave'); return; }
+  if (s.phase !== 'play') return;
+  let gain = 0;
+  for (const id of s.ids) if (p.scores[id] != null && s.scores[id] > p.scores[id]) gain += s.scores[id] - p.scores[id];
+  if (gain > 0) SFX.play('coins', Math.min(7, 2 + Math.round(gain / 300)));
+  if (s.rollId !== p.rollId && s.n > 0) {
+    const hot = s.n === 6 && p.n > 0 && p.curId === s.curId; // alle Würfel gewertet, nochmal sechs
+    if (hot) { SFX.play('hot'); later(() => SFX.play('roll', 6), 220); } else SFX.play('roll', s.n);
+    if (s.sub === 'farkle') later(() => SFX.play('farkle'), hot ? 1150 : 950);
+  }
+  if (s.ids.length < p.ids.length) SFX.play('leave');
+  if (s.curId !== p.curId && s.curId === myId) later(() => SFX.play('turn'), gain > 0 ? 450 : 150);
+  if (s.rollId === p.rollId && s.sel !== p.sel && !myTurn()) SFX.play(s.sel > p.sel ? 'pick' : 'unpick'); // andere wählen Würfel
 }
 
 /* ================= Anzeige ================= */
@@ -760,6 +928,7 @@ function render() {
   if (view === 'lobby') renderLobby();
   if (view === 'game') renderGame();
   paintNet();
+  sfxCheck();
 }
 
 // Verbindungsbalken: Platzhalter in der Liste, gefüllt von paintNet (so muss die Liste nicht neu gebaut werden)
@@ -818,8 +987,9 @@ function renderGame() {
     const fresh = N.rollId !== drawnRoll && drawnRoll !== -1;
     drawnKey = key; drawnRoll = N.rollId;
     const anim = fresh && N.dice.length && !reduce;
-    box.innerHTML = N.dice.map((d, i) => `<button class="die${d.j ? ' jk' : ''}" data-i="${i}" aria-label="Würfel ${i + 1}: ${d.j && d.v === 1 ? 'Totenkopf' : d.v}">${cubeHTML(d, anim ? [rnd360(), rnd360()] : null)}</button>`).join('');
-    if (anim) box.querySelectorAll('.die').forEach((el, i) => spin(el, N.dice[i].v, i));
+    fitField(box);
+    box.innerHTML = N.dice.map((d, i) => dieHTML(d, i, anim ? [rnd360(), rnd360()] : null)).join('');
+    if (anim) box.querySelectorAll('.die').forEach((el, i) => throwIn(el, N.dice[i].v, i));
   }
   box.querySelectorAll('.die').forEach((el, i) => {
     el.classList.toggle('sel', sel.includes(i));
@@ -923,17 +1093,37 @@ $('c-yes').addEventListener('click', () => { const id = kickId; closeKick(); if 
 $('confirm').addEventListener('click', e => { if (e.target.id === 'confirm') closeKick(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && kickId) closeKick(); });
 
+// Lautsprecher-Knopf: Soundeffekte an/aus (wird im Browser gemerkt)
+const SND_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const SND_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+function paintSnd() {
+  const b = $('snd');
+  b.innerHTML = SFX.on ? SND_ON : SND_OFF;
+  b.setAttribute('aria-pressed', String(SFX.on));
+  b.title = SFX.on ? 'Soundeffekte an – tippen zum Ausschalten' : 'Soundeffekte aus – tippen zum Einschalten';
+}
+$('snd').addEventListener('click', () => { SFX.set(!SFX.on); paintSnd(); if (SFX.on) SFX.play('pick'); });
+paintSnd();
+
 $('g-roll').addEventListener('click', () => doAction('roll'));
 $('g-bank').addEventListener('click', () => doAction('bank'));
 addEventListener('hashchange', fromHash);
 
 // Würfel auf der Startseite
 {
-  const demo = [{ v: 1, j: false }, { v: 5, j: false }, { v: 3, j: false }, { v: 1, j: true }, { v: 6, j: false }];
+  const demo = [{ v: 1, j: false }, { v: 5, j: false }, { v: 3, j: false }, { v: 1, j: true }, { v: 6, j: false }, { v: 2, j: false }];
   const box = $('demo');
-  box.innerHTML = demo.map(d => `<div class="die${d.j ? ' jk' : ''}">${cubeHTML(d)}</div>`).join('');
-  const toss = () => { if (!$('v-home').classList.contains('hidden')) box.querySelectorAll('.die').forEach((el, i) => { demo[i].v = 1 + (Math.random() * 6 | 0); spin(el, demo[i].v, i); }); };
-  setTimeout(toss, 300); box.addEventListener('click', toss);
+  const draw = anim => {
+    placeDice(demo);
+    if (anim) for (const d of demo) d.v = 1 + (Math.random() * 6 | 0);
+    fitField(box);
+    box.innerHTML = demo.map((d, i) => dieHTML(d, i, anim ? [rnd360(), rnd360()] : null, true)).join('');
+    if (anim) box.querySelectorAll('.die').forEach((el, i) => throwIn(el, demo[i].v, i));
+  };
+  draw(false);
+  const toss = () => { if (!$('v-home').classList.contains('hidden')) draw(true); };
+  setTimeout(toss, 300);
+  box.parentNode.addEventListener('click', () => { toss(); SFX.play('roll', demo.length); });
 }
 
 render();
