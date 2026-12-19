@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Farkle</title>
-<meta name="description" content="Farkle: das Würfelspiel Zehntausend online mit 2 bis 8 Spielern. Lobby erstellen, Freunde per Link einladen, mit oder ohne Totenkopf-Joker.">
+<meta name="description" content="Farkle: das Würfelspiel Zehntausend online mit 2 bis 16 Spielern. Lobby erstellen, Freunde per Link einladen, mit oder ohne Totenkopf-Joker.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -127,7 +127,7 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 <main>
   <header>
     <h1>Farkle</h1>
-    <p class="tag">2 bis 8 Spieler</p>
+    <p class="tag">2 bis 16 Spieler</p>
   </header>
 
   <!-- Startseite -->
@@ -379,7 +379,7 @@ function hostLobby(code, keep) {
   leave();
   code = code || newCode();
   const T = ROOT + code;
-  N = keep || { sid: rid(), v: 0, phase: 'lobby', settings: { max: 8, target: 4000, joker: true }, players: [], kicked: [], host: myId,
+  N = keep || { sid: rid(), v: 0, phase: 'lobby', settings: { max: 16, target: 4000, joker: true }, players: [], kicked: [], host: myId,
     cur: 0, starter: 0, dice: [], sel: [], kept: [], turnPts: 0, rollId: 0, sub: 'start', jk: true, log: '', winner: null };
   N.host = myId;
   let me0 = N.players.find(p => p.id === myId);
@@ -461,10 +461,29 @@ function act(id, m) {
   else if (m.a === 'bank') doBank(sel);
 }
 
-function rollDice(n, withJoker) {
+// Ein fairer Würfel: Zufall aus dem Kryptografie-Generator des Browsers, jede Zahl genau gleich wahrscheinlich
+function d6() {
+  if (window.crypto && crypto.getRandomValues) { const b = new Uint8Array(1); do crypto.getRandomValues(b); while (b[0] >= 252); return 1 + b[0] % 6; }
+  return 1 + (Math.random() * 6 | 0);
+}
+function rawRoll(n, withJoker) {
   const ds = [];
-  for (let i = 0; i < n; i++) ds.push({ v: 1 + (Math.random() * 6 | 0), j: withJoker && i === n - 1 });
+  for (let i = 0; i < n; i++) ds.push({ v: d6(), j: withJoker && i === n - 1 });
   return ds;
+}
+function rollMax(ds) { // die höchste Punktzahl, die in diesem Wurf steckt
+  let b = 0;
+  for (let m = 1; m < 1 << ds.length; m++) { const s = scoreDice(ds.filter((_, i) => m >> i & 1)); if (s > b) b = s; }
+  return b;
+}
+// Glücks-Dämpfer: Ein Wurf mit sehr viel Glück (1.000+ Punkte drin, oder ab 3 Würfeln zählen alle)
+// wird in 35 % der Fälle einmal neu geworfen – und der neue Wurf gilt, egal wie er ausfällt.
+// Jeder Würfel bleibt zufällig, große Glücksmomente kommen nur etwas seltener.
+const LUCK_DAMP = 0.35;
+function rollDice(n, withJoker) {
+  const ds = rawRoll(n, withJoker);
+  const lucky = rollMax(ds) >= 1000 || (n >= 3 && scoreDice(ds) > 0);
+  return lucky && Math.random() < LUCK_DAMP ? rawRoll(n, withJoker) : ds;
 }
 function beginTurn() {
   Object.assign(N, { dice: [], sel: [], kept: [], turnPts: 0, sub: 'start', jk: N.settings.joker });
@@ -583,10 +602,10 @@ function cleanState(m) {
   const s = m.settings || {};
   return {
     sid: String(m.sid), v: n(m.v, 1e9), phase: ['lobby', 'play', 'over'].includes(m.phase) ? m.phase : 'lobby',
-    settings: { max: Math.min(8, Math.max(2, n(s.max, 8))), target: n(s.target) || 4000, joker: !!s.joker },
-    players: m.players.slice(0, 8).map(p => ({ id: clip(p.id, 24), name: clip(p.name) || 'Spieler', score: n(p.score), on: p.on !== false })),
+    settings: { max: Math.min(16, Math.max(2, n(s.max, 16))), target: n(s.target) || 4000, joker: !!s.joker },
+    players: m.players.slice(0, 16).map(p => ({ id: clip(p.id, 24), name: clip(p.name) || 'Spieler', score: n(p.score), on: p.on !== false })),
     kicked: Array.isArray(m.kicked) ? m.kicked.map(k => clip(k, 24)) : [],
-    host: clip(m.host, 24), cur: n(m.cur, 7), dice: Array.isArray(m.dice) ? m.dice.slice(0, 6).map(die) : [],
+    host: clip(m.host, 24), cur: n(m.cur, 15), dice: Array.isArray(m.dice) ? m.dice.slice(0, 6).map(die) : [],
     sel: Array.isArray(m.sel) ? m.sel.map(Number).filter(i => i >= 0 && i < 6) : [],
     kept: Array.isArray(m.kept) ? m.kept.slice(0, 12).map(k => ({ d: (k.d || []).slice(0, 6).map(die), s: n(k.s) })) : [],
     turnPts: n(m.turnPts), rollId: n(m.rollId, 1e9), sub: ['start', 'choose', 'farkle'].includes(m.sub) ? m.sub : 'start',
@@ -646,7 +665,7 @@ function renderLobby() {
   $('l-start').disabled = N.players.length < 2;
   $('l-hostnote').classList.toggle('hidden', host);
   const mx = $('s-max');
-  const opts = []; for (let k = 2; k <= 8; k++) opts.push(`<option value="${k}" ${k < N.players.length ? 'disabled' : ''}>${k} Spieler</option>`);
+  const opts = []; for (let k = 2; k <= 16; k++) opts.push(`<option value="${k}" ${k < N.players.length ? 'disabled' : ''}>${k} Spieler</option>`);
   const oh = opts.join(''); if (mx.dataset.h !== oh) { mx.innerHTML = oh; mx.dataset.h = oh; }
   mx.value = String(N.settings.max); $('s-target').value = String(N.settings.target); $('s-joker').checked = N.settings.joker;
   for (const id of ['s-max', 's-target', 's-joker']) $(id).disabled = !host;
