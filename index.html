@@ -14,10 +14,11 @@
   --ink:#f6ecdc; --muted:#cdb9a0; --brass:#e2ad4b; --bone:#f3e9d6; --pip:#2a1a12;
   --jk:#1c1614; --jkpip:#efe3cc; --bad:#ff8a7a; --good:#9fdc8a}
 /* Alle Größen hängen an der Grundgröße (1rem). Die wächst mit dem Bildschirm, damit das ganze Spiel den Platz nutzt:
-   Handys 16px, Tablets im Hochformat nach Breite und Höhe, breite Bildschirme nach Breite und Höhe – höchstens 26px. */
+   Handys 16px, Tablets im Hochformat nach Breite und Höhe, breite Bildschirme nach Breite und Höhe – höchstens 26px.
+   svh = sichtbare Höhe mit eingeblendeter Browserleiste (Safari), damit nichts unter der Leiste verschwindet. */
 html{font-size:16px}
-@media (min-width:600px) and (max-aspect-ratio:1/1){html{font-size:clamp(16px,min(100vw / 47,100vh / 66),28px)}}
-@media (min-width:821px) and (min-aspect-ratio:1/1){html{font-size:clamp(16px,min(100vw / 59,100vh / 42),28px)}}
+@media (min-width:600px) and (max-aspect-ratio:1/1){html{font-size:clamp(16px,min(100vw / 50,100vh / 72),26px);font-size:clamp(16px,min(100vw / 50,100svh / 72),26px)}}
+@media (min-width:821px) and (min-aspect-ratio:1/1){html{font-size:clamp(14px,min(100vw / 66,100vh / 48),26px);font-size:clamp(14px,min(100vw / 66,100svh / 48),26px)}}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:1.0625rem/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip;
@@ -26,12 +27,12 @@ body{margin:0;background:var(--bg);color:var(--ink);font:1.0625rem/1.5 "Alegreya
 main{max-width:70rem;margin:0 auto;padding:1.25rem max(1rem,4vw) 2.5rem}
 @media (min-width:600px) and (max-aspect-ratio:1/1){main{max-width:46rem}}
 @media (min-width:821px) and (min-aspect-ratio:1/1){main{max-width:58rem;padding:1.25rem max(1rem,2.5vw) 2.5rem}}
-header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:1rem}
+header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:.75rem}
 .hright{display:flex;align-items:center;gap:.75rem}
 .snd{appearance:none;border:0;width:2.75rem;height:2.75rem;border-radius:999px;display:grid;place-items:center;background:rgba(0,0,0,.28);color:var(--brass);padding:0}
 .snd svg{width:1.4rem;height:1.4rem}
 .snd[aria-pressed="false"]{color:var(--muted)}
-h1{font:400 clamp(2.5rem,7vw,3.625rem)/1.05 "Pirata One",Georgia,serif;margin:0;color:var(--brass);letter-spacing:.01em}
+h1{font:400 clamp(2.5rem,7vw,3.25rem)/1.05 "Pirata One",Georgia,serif;margin:0;color:var(--brass);letter-spacing:.01em}
 h2{font:400 1.75rem/1.1 "Pirata One",Georgia,serif;margin:0;color:var(--brass)}
 .tag{color:var(--muted);margin:0}
 .tag.small{font-size:.9375rem}
@@ -63,8 +64,9 @@ button{font:700 1.0625rem "Alegreya Sans",system-ui,sans-serif;cursor:pointer}
 .or{color:var(--muted);text-align:center;font-size:.9375rem}
 .msg{background:rgba(0,0,0,.28);border-radius:.75rem;padding:.625rem .875rem;margin:0;font-size:.9375rem}
 .msg:empty{display:none}
-/* Quadratischer Würfeltisch: Filz mit Holzrand. So groß wie möglich, aber Knöpfe bleiben ohne Scrollen sichtbar */
-.tray{position:relative;width:min(100%,max(16rem,calc(100vh - var(--below,18rem))));aspect-ratio:1/1;margin:0 auto;
+/* Quadratischer Würfeltisch: Filz mit Holzrand. So groß wie möglich, aber alles darunter (Knöpfe, abgelegte Würfel)
+   bleibt ohne Scrollen sichtbar: --below ist die Höhe von allem anderen auf dem Bildschirm */
+.tray{position:relative;width:min(100%,max(15rem,calc(100vh - var(--below,26rem))));width:min(100%,max(15rem,calc(100svh - var(--below,26rem))));aspect-ratio:1/1;margin:0 auto;
   background:radial-gradient(ellipse at 50% 42%,var(--felt),var(--felt2));border:.75rem solid var(--wood2);border-radius:1.5rem;
   box-shadow:inset 0 0 2.5rem rgba(0,0,0,.55),inset 0 0 0 1px rgba(0,0,0,.4),0 .75rem 1.5rem rgba(0,0,0,.35)}
 @media(max-width:480px){.tray{border-width:.5rem}}
@@ -96,7 +98,7 @@ button{font:700 1.0625rem "Alegreya Sans",system-ui,sans-serif;cursor:pointer}
 .modal .panel{width:min(100%,27.5rem)}
 .b.danger{background:var(--bad);color:#2b0d08;box-shadow:0 .1875rem 0 #a5463a}
 /* Spieltisch */
-.table{background:var(--wood);border-radius:1.375rem;padding:clamp(.875rem,2.5vw,1.25rem);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 .875rem 1.875rem rgba(0,0,0,.35);display:grid;gap:.875rem}
+.table{background:var(--wood);border-radius:1.375rem;padding:clamp(.875rem,2.5vw,1.25rem);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 .875rem 1.875rem rgba(0,0,0,.35);display:grid;gap:.75rem}
 .turnline{display:flex;justify-content:space-between;align-items:baseline;gap:.625rem;flex-wrap:wrap}
 .turnline b{font:400 1.875rem/1.1 "Pirata One",Georgia,serif;color:var(--bone)}
 .pot{font-weight:800;color:var(--brass);font-size:1.25rem}
@@ -126,7 +128,7 @@ button{font:700 1.0625rem "Alegreya Sans",system-ui,sans-serif;cursor:pointer}
 .f3{transform:rotateX(90deg) translateZ(var(--h))}.f4{transform:rotateX(-90deg) translateZ(var(--h))}
 .flat{--s:var(--k);width:var(--k);height:var(--k);position:relative}
 .flat .fc{transform:none}
-.keptbox{--k:clamp(1.875rem,7vw,2.5rem);background:rgba(0,0,0,.22);border-radius:1rem;padding:.625rem .75rem;display:grid;gap:.375rem}
+.keptbox{--k:clamp(1.875rem,7vw,2.25rem);background:rgba(0,0,0,.22);border-radius:1rem;padding:.5rem .75rem;display:grid;gap:.375rem}
 .kept{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;min-height:var(--k)}
 .kept .grp{display:flex;gap:.25rem;align-items:center;padding-right:.625rem;border-right:1px solid rgba(255,255,255,.15)}
 .kept .grp:last-child{border-right:0}
