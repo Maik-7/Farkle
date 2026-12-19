@@ -12,7 +12,8 @@
 :root{color-scheme:dark;
   --bg:#1f130d; --wood:#3a2418; --wood2:#4a2f1f; --felt:#5b1a22; --felt2:#4a141b;
   --ink:#f6ecdc; --muted:#cdb9a0; --brass:#e2ad4b; --bone:#f3e9d6; --pip:#2a1a12;
-  --jk:#1c1614; --jkpip:#efe3cc; --bad:#ff8a7a; --good:#9fdc8a}
+  --dwood:#d9b079; --dcore:#a8763f; --dpip:#22130b; /* Würfel aus hellem Holz, innen dunkleres Hirnholz */
+  --jk:#2a1911; --jkpip:#efe3cc; --bad:#ff8a7a; --good:#9fdc8a}
 /* Alle Größen hängen an der Grundgröße (1rem). Die wächst mit dem Bildschirm, damit das ganze Spiel den Platz nutzt:
    Handys 16px, Tablets im Hochformat nach Breite und Höhe, breite Bildschirme nach Breite und Höhe – höchstens 26px.
    svh = sichtbare Höhe mit eingeblendeter Browserleiste (Safari), damit nichts unter der Leiste verschwindet. */
@@ -68,6 +69,7 @@ h2{font:400 1.75rem/1.1 "Pirata One",Georgia,serif;margin:0;color:var(--brass)}
 @media (min-width:821px) and (min-aspect-ratio:1/1){
   .grid2{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
   #v-lobby{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  #v-lobby:has(.tgrid){grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)} /* Team-Modus: mehr Platz für die Teams nebeneinander */
   .hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
 .stack{display:grid;gap:.875rem}
@@ -150,7 +152,34 @@ select.mini{min-height:2.25rem;width:auto;flex:none;padding:0 1.75rem 0 .625rem;
 .tblock{background:rgba(0,0,0,.16);border-radius:1rem;padding:.5rem;display:grid;gap:.375rem;border-left:.3125rem solid var(--tc)}
 .thead{display:flex;align-items:center;gap:.5rem;font-weight:800;padding:0 .25rem 0 .375rem;min-height:2.5rem}
 .tblock .plist li{background:rgba(0,0,0,.2)}
-.tblock .empty{color:var(--muted);font-size:.9375rem;padding:.25rem .5rem}
+/* Plätze im Team-Modus: Nummer = Reihenfolge im Team; freie Plätze sind gestrichelt und anklickbar */
+.sn{flex:none;width:1.375rem;height:1.375rem;border-radius:50%;display:grid;place-items:center;font-size:.75rem;font-weight:800;color:var(--muted);background:rgba(246,236,220,.08);margin-left:-.375rem}
+.tblock .plist{gap:.3125rem}
+.tblock .plist li{min-height:2.625rem;padding-top:.1875rem;padding-bottom:.1875rem}
+.tblock .plist li.slot{background:none;outline:1px dashed rgba(246,236,220,.2);outline-offset:-1px;padding:.1875rem .375rem .1875rem .875rem;gap:.375rem}
+.seat{flex:1;min-width:0;appearance:none;border:0;background:none;color:var(--muted);font:500 .9375rem "Alegreya Sans",system-ui,sans-serif;display:flex;align-items:center;gap:.5rem;min-height:2.25rem;padding:0 .5rem;border-radius:.625rem;cursor:pointer;text-align:left}
+.seat .go{margin-left:auto;color:var(--brass);font-weight:700;white-space:nowrap}
+.seat:hover,.seat:focus-visible{background:rgba(226,173,75,.12);color:var(--ink)}
+.addb{min-height:2.125rem;padding:0 .75rem;flex:none}
+.kick.sit{color:var(--brass)}
+.kick.sit:hover{background:rgba(226,173,75,.14)}
+/* Teams nebeneinander, sobald die Spielerliste breit genug ist; wird es eng, fällt das „springt ein“-Schild weg (das Pfeil-Symbol bleibt) */
+#l-players{container-type:inline-size}
+.tgrid{display:grid;gap:.625rem;align-items:start}
+@container (min-width:32rem){.tgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* schmale Teamliste (eine schmale Spalte, oder zwei Spalten mit wenig Platz): Kurzform, damit die Namen Platz haben */
+@container (max-width:24rem){.seat .fp{display:none}}
+@container (min-width:32rem) and (max-width:46rem){.seat .fp{display:none}}
+@container (max-width:27rem),(min-width:32rem) and (max-width:46rem){
+  .badge.fill{display:none}
+  .tblock{padding:.375rem}
+  .tblock .plist li{padding-left:.75rem;padding-right:.25rem;gap:.3125rem}
+  .tblock .plist li.slot{padding-left:.75rem}
+  .addb{padding:0 .5rem}
+  .seat{padding:0 .375rem}
+  .tblock select.mini{padding-left:.5rem;padding-right:1.375rem;font-size:.875rem;background-position:right .375rem center}
+  .tblock .kick.ico{width:2rem}
+}
 @media (max-width:479px){
   .badge.fill{display:none}
   .tblock{padding:.375rem}
@@ -185,29 +214,45 @@ select.mini{min-height:2.25rem;width:auto;flex:none;padding:0 1.75rem 0 .625rem;
 /* Würfel liegen frei auf dem Tisch: Mitte bei left/top, eigene Drehung (--r). Größe --s = Tischbreite / 6,5 (per Skript) */
 .field .die{--h:calc(var(--s) / 2);position:absolute;width:var(--s);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--s) / -2);background:none;border:0;padding:0;border-radius:18%}
 .dz,.rz{display:block;width:100%;height:100%}
-.rz{position:relative;perspective:700px;transform:rotate(var(--r,0deg));transition:transform .15s}
+.rz{position:relative;perspective:700px;transform:rotate(var(--r,0deg)) skewX(var(--sk,0deg));scale:var(--sx,1) var(--sy,1);transition:transform .15s}
 .rz::before{content:"";position:absolute;inset:6%;border-radius:22%;box-shadow:calc(var(--s) * .06) calc(var(--s) * .12) calc(var(--s) * .2) rgba(0,0,0,.55);pointer-events:none}
 .die.sel{z-index:10}
-.die.sel .rz{transform:rotate(var(--r,0deg)) scale(1.12)}
+.die.sel .rz{transform:rotate(var(--r,0deg)) skewX(var(--sk,0deg)) scale(1.12)}
 .die.sel .rz::after{content:"";position:absolute;inset:-.4375rem;border-radius:24%;border:.1875rem solid var(--brass);box-shadow:0 0 1.125rem rgba(226,173,75,.6)}
 .die.can{cursor:pointer}
 .cube{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform 1.05s cubic-bezier(.2,.65,.3,1)}
-.fc{position:absolute;inset:0;border-radius:12%;background:var(--bone);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:14%;gap:2%;-webkit-backface-visibility:hidden;backface-visibility:hidden;outline:1px solid transparent;
-  box-shadow:inset 0 calc(var(--s,2.5rem) * -.065) 0 rgba(0,0,0,.14),inset 0 calc(var(--s,2.5rem) * .03) 0 rgba(255,255,255,.6)}
-/* Kern: füllt den Würfel innen, damit man an den runden Ecken nicht hindurchsieht */
-.core{position:absolute;inset:1px;background:var(--bone)}
-.jk .core{background:var(--jk)}
+/* Schräger Blick auf den Tisch (wie vom Platz aus): Der Würfel dreht sich um die Tischachse (--r), die Kamera ist um --tilt
+   geneigt. Das 2D-Drehen von .rz wird hier zurückgenommen, damit man immer die vordere Seite sieht – egal wie der Würfel liegt. */
+.tilt{display:block;width:100%;height:100%;transform-style:preserve-3d;transform:rotateZ(calc(var(--r,0deg) * -1)) rotateX(var(--tilt,18deg)) rotateZ(var(--r,0deg))}
+/* Handgemacht aus Holz: jede Ecke anders rund (--r1…--r4), Jahresringe (--gx/--gy, --ex/--ey), Fasern (--ga),
+   eine kleine Macke (--cx/--cy), leicht andere Holzfarbe (--tna). --sh = Schatten der Seite (vom Licht abgewandt = dunkler) */
+.fc{position:absolute;inset:0;border-radius:var(--r1,12%) var(--r2,12%) var(--r3,12%) var(--r4,12%);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:14%;gap:2%;-webkit-backface-visibility:hidden;backface-visibility:hidden;outline:1px solid transparent;
+  background:radial-gradient(110% 85% at 28% 18%,rgba(255,238,205,.32),transparent 55%),
+    radial-gradient(9% 7% at var(--cx,50%) var(--cy,3%),rgba(66,34,10,.55),transparent 100%),
+    repeating-radial-gradient(ellipse var(--ex,320%) var(--ey,95%) at var(--gx,50%) var(--gy,-60%),rgba(118,62,20,0) 0 4px,rgba(118,62,20,.24) 5.5px,rgba(118,62,20,0) 7px,rgba(118,62,20,0) 9.5px),
+    repeating-linear-gradient(var(--ga,0deg),rgba(106,56,18,.075) 0 1px,transparent 1px 3px,rgba(106,56,18,.04) 3px 4px,transparent 4px 7px),
+    linear-gradient(rgba(118,66,22,var(--tna,0)),rgba(118,66,22,var(--tna,0))),var(--dwood);
+  box-shadow:inset 0 0 calc(var(--s,2.5rem) * .12) rgba(84,46,14,.42),inset 0 calc(var(--s,2.5rem) * -.06) 0 rgba(60,30,8,.16),inset 0 calc(var(--s,2.5rem) * .03) 0 rgba(255,240,210,.45)}
+.fc::after{content:"";position:absolute;inset:0;border-radius:inherit;background:rgba(36,16,4,var(--sh,0));pointer-events:none}
+/* Kern: füllt den Würfel innen (dunkleres Hirnholz) – an den runden Ecken wirkt das wie abgerundete Kanten */
+.core{position:absolute;inset:1px;background:var(--dcore)}
+.jk .core{background:#150c07}
 .cx{transform:rotateY(90deg)}.cy{transform:rotateX(90deg)}
 .fc i{border-radius:50%;margin:12%;background:transparent}
-.fc i.p{background:var(--pip);box-shadow:inset 0 2px 1px rgba(0,0,0,.5)}
-.jk .fc{background:var(--jk);box-shadow:inset 0 calc(var(--s,2.5rem) * -.08) 0 rgba(0,0,0,.4),inset 0 calc(var(--s,2.5rem) * .03) 0 rgba(255,255,255,.12)}
-.jk .fc i.p{background:var(--jkpip);box-shadow:none}
-.fc svg{grid-area:1/1/4/4;width:100%;height:100%}
+/* Augen: von Hand gebohrt und dunkel ausgebrannt – minimal versetzt (--dx/--dy), etwas unterschiedlich groß (--ps), nicht ganz rund (--pb) */
+.fc i.p{background:radial-gradient(circle at 38% 32%,#5c3a20 0,var(--dpip) 62%);border-radius:var(--pb,50%);transform:translate(var(--dx,0),var(--dy,0)) scale(var(--ps,1));
+  box-shadow:inset 0 calc(var(--s,2.5rem) * .025) calc(var(--s,2.5rem) * .015) rgba(0,0,0,.6),0 1px 0 rgba(255,236,200,.35)}
+.jk .fc{background:radial-gradient(110% 85% at 28% 18%,rgba(255,232,200,.09),transparent 55%),
+    radial-gradient(9% 7% at var(--cx,50%) var(--cy,3%),rgba(0,0,0,.5),transparent 100%),
+    repeating-radial-gradient(ellipse var(--ex,320%) var(--ey,95%) at var(--gx,50%) var(--gy,-60%),rgba(255,214,160,0) 0 4px,rgba(255,214,160,.07) 5.5px,rgba(255,214,160,0) 7px,rgba(255,214,160,0) 9.5px),
+    repeating-linear-gradient(var(--ga,0deg),rgba(255,220,170,.035) 0 1px,transparent 1px 4px),var(--jk);
+  box-shadow:inset 0 0 calc(var(--s,2.5rem) * .12) rgba(0,0,0,.55),inset 0 calc(var(--s,2.5rem) * -.07) 0 rgba(0,0,0,.35),inset 0 calc(var(--s,2.5rem) * .03) 0 rgba(255,235,210,.12)}
+.jk .fc i.p{background:var(--jkpip);box-shadow:inset 0 calc(var(--s,2.5rem) * .02) 0 rgba(0,0,0,.25)}.fc svg{grid-area:1/1/4/4;width:100%;height:100%}
 .f1{transform:translateZ(var(--h))}.f6{transform:rotateY(180deg) translateZ(var(--h))}
 .f2{transform:rotateY(90deg) translateZ(var(--h))}.f5{transform:rotateY(-90deg) translateZ(var(--h))}
 .f3{transform:rotateX(90deg) translateZ(var(--h))}.f4{transform:rotateX(-90deg) translateZ(var(--h))}
 .flat{--s:var(--k);width:var(--k);height:var(--k);position:relative}
-.flat .fc{transform:none}
+.flat .fc{transform:skewX(var(--sk,0deg)) scale(var(--sx,1),var(--sy,1))}
 .keptbox{--k:clamp(1.875rem,7vw,2.25rem);background:rgba(0,0,0,.22);border-radius:1rem;padding:.5rem .75rem;display:grid;gap:.375rem}
 .kept{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;min-height:var(--k)}
 .kept .grp{display:flex;gap:.25rem;align-items:center;padding-right:.625rem;border-right:1px solid rgba(255,255,255,.15)}
@@ -352,7 +397,7 @@ summary{cursor:pointer;font-weight:700;min-height:2.75rem;display:flex;align-ite
           </select>
         </label>
       </div>
-      <p class="tag small hidden" id="f-team-note">Alle Teams sind gleich groß, fehlende Plätze füllen Bots. Die Teams sind abwechselnd dran, es zählen die Punkte des ganzen Teams – deshalb geht das Ziel hier von 3.000 bis 20.000.</p>
+      <p class="tag small hidden" id="f-team-note">Drück auf einen freien Platz, um dich dorthin zu setzen – die Platznummer ist deine Reihenfolge im Team. Fehlende Plätze füllen Bots, damit alle Teams gleich groß sind. Die Teams sind abwechselnd dran, es zählen die Punkte des ganzen Teams – deshalb geht das Ziel hier von 3.000 bis 20.000.</p>
       <p class="tag small">Totenkopf-Würfel sind schwarz: Statt der Eins zeigen sie einen Totenkopf, der als jede beliebige Zahl zählt.</p>
       <details>
         <summary>Punkte-Tabelle</summary>
@@ -423,22 +468,63 @@ let myName = store.get('wt-name', '');
 /* ================= Würfel zeichnen ================= */
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const SKULL = '<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#efe3cc" d="M50 12c-20 0-34 14-34 33 0 11 5 19 12 24v10c0 4 3 7 7 7h4v-8h6v8h10v-8h6v8h4c4 0 7-3 7-7V69c7-5 12-13 12-24 0-19-14-33-34-33z"/><ellipse cx="37" cy="47" rx="9" ry="10" fill="#1c1614"/><ellipse cx="63" cy="47" rx="9" ry="10" fill="#1c1614"/><path d="M50 58l-6 10h12z" fill="#1c1614"/></svg>';
-function faceHTML(v, j) {
+// Handgemachte Würfel: Jeder Würfel hat seine eigenen kleinen Macken – ungleiche Ecken, leicht schief geschnitten,
+// eigene Maserung und Farbe, Augen nicht ganz genau gebohrt. Fest pro Würfelplatz, damit er beim Neuzeichnen gleich bleibt.
+function hash01(a) { a = Math.imul(a ^ 0x9e3779b9, 2654435761); a ^= a >>> 15; a = Math.imul(a, 2246822519); a ^= a >>> 13; return (a >>> 0) / 4294967296; }
+const jit = (seed, k, amp) => (hash01(seed * 131 + k) * 2 - 1) * amp; // −amp … +amp
+function dieLook(seed) {
+  const r = k => (7 + hash01(seed * 31 + k) * 14).toFixed(1) + '%'; // jede Ecke anders rund (7–21 %)
+  const edge = hash01(seed * 31 + 12), along = 15 + hash01(seed * 31 + 13) * 70 | 0; // eine kleine Macke an einer Kante
+  const [cx, cy] = edge < .25 ? [along, 3] : edge < .5 ? [97, along] : edge < .75 ? [along, 97] : [3, along];
+  // Holzmaserung: Jahresringe als große Ellipsen, deren Mitte außerhalb der Fläche liegt → leicht gebogene Linien, quer oder längs
+  const along2 = -10 + hash01(seed * 31 + 10) * 120 | 0, out = (hash01(seed * 31 + 11) < .5 ? -1 : 1) * (55 + hash01(seed * 31 + 14) * 70 | 0);
+  const flat = hash01(seed * 31 + 8) < .5; // true: Maserung quer
+  const grain = flat ? `--ex:330%;--ey:${85 + hash01(seed * 31 + 15) * 40 | 0}%;--gx:${along2}%;--gy:${out < 0 ? out : 100 + out}%;--ga:${jit(seed, 16, 7).toFixed(1)}deg`
+                     : `--ey:330%;--ex:${85 + hash01(seed * 31 + 15) * 40 | 0}%;--gy:${along2}%;--gx:${out < 0 ? out : 100 + out}%;--ga:${(90 + jit(seed, 16, 7)).toFixed(1)}deg`;
+  return `--r1:${r(1)};--r2:${r(2)};--r3:${r(3)};--r4:${r(4)};--sx:${(1 + jit(seed, 5, .05)).toFixed(3)};--sy:${(1 + jit(seed, 6, .05)).toFixed(3)};` +
+    `--sk:${jit(seed, 7, 3.6).toFixed(2)}deg;--tna:${(hash01(seed * 31 + 9) * .2).toFixed(3)};${grain};--cx:${cx}%;--cy:${cy}%`;
+}
+function faceHTML(v, j, seed = 0) {
   if (j && v === 1) return SKULL;
-  let h = ''; for (let k = 0; k < 9; k++) h += `<i class="${PIPS[v].includes(k) ? 'p' : ''}"></i>`;
+  let h = '';
+  for (let k = 0; k < 9; k++) {
+    if (!PIPS[v].includes(k)) { h += '<i></i>'; continue; }
+    const q = seed * 97 + v * 11 + k; // jedes Auge sitzt ein klein wenig anders – bleibt aber gut lesbar
+    const b = c => (50 + jit(q, c, 7)).toFixed(0) + '%'; // nicht ganz kreisrund
+    h += `<i class="p" style="--dx:${jit(q, 1, 12).toFixed(1)}%;--dy:${jit(q, 2, 12).toFixed(1)}%;--ps:${(1 + jit(q, 3, .1)).toFixed(3)};--pb:${b(4)} ${b(5)} ${b(6)} ${b(7)}"></i>`;
+  }
   return h;
 }
 const CROWN = '<svg class="crown" viewBox="0 0 24 24" role="img" aria-label="Gastgeber"><path fill="#e2ad4b" d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 11H5z"/><rect x="5" y="19.5" width="14" height="2.5" rx="1" fill="#e2ad4b"/><circle cx="3" cy="7.5" r="1.6" fill="#f3d58a"/><circle cx="12" cy="4.5" r="1.6" fill="#f3d58a"/><circle cx="21" cy="7.5" r="1.6" fill="#f3d58a"/></svg>';
 const SHOW = { 1: [0, 0], 6: [0, 180], 2: [0, -90], 5: [0, 90], 3: [-90, 0], 4: [90, 0] };
 const rnd360 = () => Math.random() * 360 | 0;
 // start: Anfangslage [x, y] in Grad; ohne Angabe liegt der Würfel schon auf seinem Wert
-function cubeHTML(d, start) {
+// Licht von oben links: Jede Seite wird so dunkel, wie sie vom Licht abgewandt ist, wenn der Würfel liegt.
+// Gerechnet wird wie im CSS: Würfel drehen (rotateX/rotateY), um die Tischachse drehen (--r), Kamera neigen (TILT).
+const TILT = 18;
+const LIGHT = (() => { const v = [-0.42, -0.68, 0.6], l = Math.hypot(...v); return v.map(c => c / l); })();
+const FACE_N = { 1: [0, 0, 1], 6: [0, 0, -1], 2: [1, 0, 0], 5: [-1, 0, 0], 3: [0, -1, 0], 4: [0, 1, 0] };
+function rot3(p, ax, deg) {
+  const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), [x, y, z] = p;
+  return ax === 'x' ? [x, y * c - z * s, y * s + z * c] : ax === 'y' ? [x * c + z * s, y, -x * s + z * c] : [x * c - y * s, x * s + y * c, z];
+}
+function faceShade(v, r) {
+  const [rx, ry] = SHOW[v], out = {};
+  for (let f = 1; f <= 6; f++) {
+    const n = rot3(rot3(rot3(rot3(FACE_N[f], 'y', ry), 'x', rx), 'z', r), 'x', TILT);
+    const lit = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
+    out[f] = (0.5 * (1 - lit)).toFixed(2); // 0 = voll im Licht, 0,5 = ganz im Schatten
+  }
+  return out;
+}
+function cubeHTML(d, start, seed = 0, r = 0) {
   let f = '<i class="core"></i><i class="core cx"></i><i class="core cy"></i>';
-  for (let v = 1; v <= 6; v++) f += `<div class="fc f${v}">${faceHTML(v, d.j)}</div>`;
+  const sh = faceShade(d.v, r);
+  for (let v = 1; v <= 6; v++) f += `<div class="fc f${v}" style="--sh:${sh[v]}">${faceHTML(v, d.j, seed)}</div>`;
   const [x, y] = start || SHOW[d.v];
   return `<div class="cube" data-rx="${x}" data-ry="${y}" style="transform:rotateX(${x}deg) rotateY(${y}deg)">${f}</div>`;
 }
-function flatHTML(d) { return `<div class="flat${d.j ? ' jk' : ''}"><div class="fc">${faceHTML(d.v, d.j)}</div></div>`; }
+function flatHTML(d, i) { const seed = 40 + (i | 0) * 7 + d.v; return `<div class="flat${d.j ? ' jk' : ''}" style="${dieLook(seed)}"><div class="fc">${faceHTML(d.v, d.j, seed)}</div></div>`; }
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------- Würfel auf dem Tisch ---------- */
@@ -463,8 +549,9 @@ function dieHTML(d, i, start, demo) {
   const x = d.x != null ? d.x : 0.2 + (i % 3) * 0.3, y = d.y != null ? d.y : 0.3 + Math.floor(i / 3) * 0.4;
   const tag = demo ? 'div' : 'button';
   const attrs = demo ? '' : ` data-i="${i}" aria-label="Würfel ${i + 1}: ${d.j && d.v === 1 ? 'Totenkopf' : d.v}"`;
-  return `<${tag} class="die${d.j ? ' jk' : ''}"${attrs} style="left:${(x * 100).toFixed(1)}%;top:${(y * 100).toFixed(1)}%">` +
-    `<span class="dz"><span class="rz" style="--r:${d.r || 0}deg">${cubeHTML(d, start)}</span></span></${tag}>`;
+  const seed = 1 + i + (d.j ? 10 : 0);
+  return `<${tag} class="die${d.j ? ' jk' : ''}"${attrs} style="left:${(x * 100).toFixed(1)}%;top:${(y * 100).toFixed(1)}%;${dieLook(seed)}">` +
+    `<span class="dz"><span class="rz" style="--r:${d.r || 0}deg;--tilt:${TILT}deg"><span class="tilt">${cubeHTML(d, start, seed, d.r || 0)}</span></span></span></${tag}>`;
 }
 // Würfelgröße = Tischbreite / 6,5. Das macht das CSS (Container-Einheiten); nur ältere Browser brauchen dieses Skript
 const CQ = !!(window.CSS && CSS.supports && CSS.supports('width', '1cqw'));
@@ -573,14 +660,26 @@ const LEVELS = { easy: 'Einfach', medium: 'Mittel', hard: 'Schwer' };
 const TEAM_C = ['#ee7a66', '#6eaaea', '#8fd174', '#c896ea'];
 const CUP = '<svg class="cup" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 3h10v2h3v2.5c0 2.7-2 4.9-4.6 5.4A5 5 0 0 1 13 15.8V18h3v3H8v-3h3v-2.2a5 5 0 0 1-2.4-2.9C6 12.4 4 10.2 4 7.5V5h3zm0 4H6v.5c0 1.4.9 2.6 2.1 3A7 7 0 0 1 7 8zm10 0v1c0 .9-.2 1.8-.5 2.5 1.2-.4 2.1-1.6 2.1-3V7z"/></svg>';
 // Pech: erst „Sakra!“, dann ein Satz, wie man ihn halt sagt, wenn man sich aufregt
-const CURSES = ['Die Würfel sind verhext!', 'Das darf doch nicht wahr sein!', 'Wer hat diese Würfel geschnitzt?!', 'Der Teufel selbst hat mitgewürfelt!',
+const CURSES_ANY = ['Die Würfel sind verhext!', 'Das darf doch nicht wahr sein!', 'Wer hat diese Würfel geschnitzt?!', 'Der Teufel selbst hat mitgewürfelt!',
   'Die werf ich gleich in den Brunnen!', 'Heute ist einfach nicht mein Tag!', 'So ein elender Mist!', 'Bei allen Heiligen, warum immer ich?!',
   'Diese Würfel gehören ins Feuer!', 'Nächstes Mal würfle ich mit links!', 'Wirt, ein Bier – und zwar sofort!', 'Gezinkt! Die sind doch gezinkt!',
   'Hol’s der Kuckuck!', 'Pfui Deibel, was für ein Wurf!', 'Zum Henker mit diesem Becher!', 'Das zahl ich euch heim!',
   'Da lacht ja das ganze Wirtshaus!', 'Ich glaub, mich tritt ein Pferd!',
-  // nur, wenn vorher schon Punkte im Topf waren
-  'Mein ganzer schöner Topf!', 'Ich hätte aufhören sollen!', 'Weg! Einfach alles weg!', 'Gierig gewesen – selbst schuld!'];
-const CURSE_POT = 18;
+  'Kreuzdonnerwetter, nicht schon wieder!', 'Himmeldonnerwetter, so ein Pech!', 'Meine Großmutter würfelt besser!', 'Das ist Hexerei, ich schwör’s!',
+  'Die verkauf ich morgen an den Schmied!', 'Fortuna hat mich verlassen!', 'Ab heute würfle ich mit Kieselsteinen!', 'Der Becher ist verflucht, ganz sicher!',
+  'Der Tisch wackelt doch!', 'Bei meinem Bart, das ist ungerecht!', 'Ich lass mich doch nicht von Holz besiegen!', 'Das erzähl ich keinem im Dorf!',
+  'Schmeißt den Becher in den Burggraben!', 'Die Würfel sind wohl betrunken!', 'Pest und Pocken, so ein Wurf!', 'Potztausend, schon wieder nichts!',
+  'Der Barde singt bestimmt ein Spottlied über mich!', 'Die Würfel haben sich gegen mich verschworen!', 'Das war nur ein Probewurf!',
+  'Ich zähl bis drei, dann fliegen die Würfel!', 'Ich hätte lieber Schafe hüten sollen!', 'Wer hat mir da ins Glück gespuckt?!',
+  'Da hat wohl eine Katze über den Tisch gelacht!', 'Ich will einen neuen Becher, sofort!', 'Bei allen Rittern, das gibt’s doch nicht!',
+  'Selbst der Hofnarr würfelt besser!', 'Das lass ich mir nicht gefallen!', 'Ich geh jetzt beten – oder trinken!'];
+// nur, wenn vorher schon Punkte im Topf waren
+const CURSES_TOPF = ['Mein ganzer schöner Topf!', 'Ich hätte aufhören sollen!', 'Weg! Einfach alles weg!', 'Gierig gewesen – selbst schuld!',
+  'All die schönen Punkte – futsch!', 'Einmal zu oft gewürfelt!', 'Warum hab ich bloß nicht gesichert?!', 'Die Punkte waren schon so gut wie meins!',
+  'Gier frisst Hirn, sagt meine Mutter immer!', 'Hätte, hätte, Würfelbecher!', 'Das ganze schöne Gold – in den Wind geschossen!',
+  'Und ich dachte, heute ist mein Glückstag!'];
+const CURSES = [...CURSES_ANY, ...CURSES_TOPF];
+const CURSE_POT = CURSES_ANY.length;
 const pname = p => p ? p.name + (p.bot ? ' (Bot)' : '') : '?';
 const isTeam = () => !!N && N.settings.mode === 'team';
 const seats = () => N.players.filter(p => !p.auto).length;           // Bots, die nur auffüllen, belegen keinen Platz
@@ -596,10 +695,16 @@ function botName() {
   const list = free.length ? free : BOT_NAMES;
   return list[Math.random() * list.length | 0];
 }
-function newBot(team, auto) {
-  return { id: 'bot' + rid(), name: botName(), bot: LEVELS[N.settings.lvl] ? N.settings.lvl : 'medium', auto: !!auto, team: team | 0, score: 0, wins: 0, seen: Infinity, on: true };
+function newBot(team, auto, slot) {
+  return { id: 'bot' + rid(), name: botName(), bot: LEVELS[N.settings.lvl] ? N.settings.lvl : 'medium', auto: !!auto, team: team | 0, slot: slot | 0, score: 0, wins: 0, seen: Infinity, on: true };
 }
-// Nach Änderungen an Teamzahl oder Plätzen: jeder landet in einem gültigen Team mit freiem Platz
+// Jeder im Team-Modus sitzt auf einem Platz (0 … Plätze pro Team − 1); die Platznummer ist die Reihenfolge im Team
+const seatTaken = (t, k, exceptId) => N.players.some(p => !p.auto && p.id !== exceptId && p.team === t && p.slot === k);
+function freeSlot(t, exceptId) { // der vorderste Platz, auf dem kein fester Spieler sitzt (Auffüll-Bots machen Platz)
+  for (let k = 0; k < N.settings.per; k++) if (!seatTaken(t, k, exceptId)) return k;
+  return -1;
+}
+// Nach Änderungen an Teamzahl oder Plätzen: jeder landet in einem gültigen Team auf einem freien Platz
 function fitTeams() {
   const s = N.settings;
   N.players = N.players.filter(p => !(p.auto && p.team >= s.teams));
@@ -613,8 +718,17 @@ function fitTeams() {
       for (let j = mem.length - 1; j >= 0 && i < 0; j--) if (mem[j].id !== N.host) i = j;
       const p = mem.splice(i, 1)[0]; p.team = -1; loose.push(p);
     }
+    // doppelte oder weggefallene Plätze (z. B. nach weniger Plätzen pro Team) bekommen den nächsten freien
+    const used = new Set(), bad = [];
+    for (const p of mem) { if (Number.isInteger(p.slot) && p.slot >= 0 && p.slot < s.per && !used.has(p.slot)) used.add(p.slot); else bad.push(p); }
+    for (const p of bad) { let k = 0; while (used.has(k)) k++; p.slot = k; used.add(k); }
   }
-  for (const p of loose) { const t = openTeam(); if (t >= 0) p.team = t; else if (p.bot) N.players.splice(N.players.indexOf(p), 1); else p.team = 0; }
+  for (const p of loose) {
+    const t = openTeam();
+    if (t >= 0) { p.team = t; p.slot = freeSlot(t, p.id); }
+    else if (p.bot) N.players.splice(N.players.indexOf(p), 1);
+    else { p.team = 0; p.slot = 0; }
+  }
 }
 // Teams ausgleichen: Jedes Team wird mit Bots auf die Größe des größten Teams aufgefüllt
 function balance() {
@@ -628,7 +742,11 @@ function balance() {
   for (let t = 0; t < s.teams; t++) {
     const autos = N.players.filter(p => p.auto && p.team === t), need = M - c[t];
     while (autos.length > need) { const b = autos.pop(); N.players.splice(N.players.indexOf(b), 1); }
-    for (let k = autos.length; k < need; k++) N.players.push(newBot(t, true));
+    for (let k = autos.length; k < need; k++) { const b = newBot(t, true); N.players.push(b); autos.push(b); }
+    // Auffüll-Bots auf freie Plätze setzen: wer schon frei sitzt, bleibt; die anderen rücken auf den vordersten freien
+    const taken = new Set(N.players.filter(p => !p.auto && p.team === t).map(p => p.slot)), move = [];
+    for (const b of autos) { if (Number.isInteger(b.slot) && b.slot >= 0 && b.slot < s.per && !taken.has(b.slot)) taken.add(b.slot); else move.push(b); }
+    let k = 0; for (const b of move) { while (taken.has(k)) k++; b.slot = k; taken.add(k); }
   }
 }
 // Plätze pro Team so begrenzen, dass alle reinpassen und höchstens 16 mitspielen
@@ -793,7 +911,8 @@ function fromPlayer(m) {
     const name = clip(m.name) || 'Spieler';
     if (p) { p.seen = Date.now(); if (p.name !== name) { p.name = name; push(); } else if (!p.on) push(); return; }
     if (N.phase === 'lobby' && seats() < capacity()) {
-      N.players.push({ id, name, score: 0, wins: 0, team: isTeam() ? Math.max(0, openTeam()) : 0, seen: Date.now() });
+      const t = isTeam() ? Math.max(0, openTeam()) : 0;
+      N.players.push({ id, name, score: 0, wins: 0, team: t, slot: isTeam() ? Math.max(0, freeSlot(t)) : 0, seen: Date.now() });
       balance(); push();
     } else push(); // voll oder Spiel läuft: der andere sieht es am Stand
     return;
@@ -801,7 +920,7 @@ function fromPlayer(m) {
   if (!p) return;
   const wasOff = !p.on; p.seen = Date.now();
   if (m.t === 'bye') { removePlayer(id, `${p.name} hat den Tisch verlassen.`); return; }
-  if (m.t === 'team') { if (!setTeam(id, m.team) && wasOff) push(); return; }
+  if (m.t === 'seat') { if (!setSeat(id, m.team, m.slot) && wasOff) push(); return; }
   if (m.t === 'drop') { p.seen = Date.now() - 15000; push(); return; } // offline; nach 10 s ohne Rückkehr wird der Zug übersprungen
   if (m.t === 'ping') { // sofort antworten, damit der Spieler seinen Ping messen kann; er meldet den letzten Wert mit
     if (Number.isFinite(m.ts)) pub(ROOT + net.code + '/pong', { id, ts: m.ts });
@@ -834,20 +953,8 @@ function rawRoll(n, jokers) { // die letzten `jokers` Würfel sind Totenkopf-Wü
   for (let i = 0; i < n; i++) ds.push({ v: d6(), j: i >= n - jokers });
   return ds;
 }
-function rollMax(ds) { // die höchste Punktzahl, die in diesem Wurf steckt
-  let b = 0;
-  for (let m = 1; m < 1 << ds.length; m++) { const s = scoreDice(ds.filter((_, i) => m >> i & 1)); if (s > b) b = s; }
-  return b;
-}
-// Glücks-Dämpfer: Ein Wurf mit sehr viel Glück (1.000+ Punkte drin, oder ab 3 Würfeln zählen alle)
-// wird in 35 % der Fälle einmal neu geworfen – und der neue Wurf gilt, egal wie er ausfällt.
-// Jeder Würfel bleibt zufällig, große Glücksmomente kommen nur etwas seltener.
-const LUCK_DAMP = 0.35;
-function rollDice(n, jokers) {
-  const ds = rawRoll(n, jokers);
-  const lucky = rollMax(ds) >= 1000 || (n >= 3 && scoreDice(ds) > 0);
-  return lucky && Math.random() < LUCK_DAMP ? rawRoll(n, jokers) : ds;
-}
+// Echte Würfel: jede Augenzahl ist gleich wahrscheinlich, es wird nichts nachgeworfen
+const rollDice = (n, jokers) => rawRoll(n, jokers);
 function beginTurn() {
   Object.assign(N, { dice: [], sel: [], kept: [], turnPts: 0, sub: 'start', jk: N.settings.joker });
 }
@@ -869,7 +976,9 @@ function doRoll(sel) {
   if (!hasScore(N.dice)) {
     N.sub = 'farkle';
     // Sakra-Spruch: der Gastgeber wählt ihn aus, damit alle denselben sehen
-    N.curse = N.turnPts >= 300 && Math.random() < 0.5 ? CURSE_POT + (Math.random() * (CURSES.length - CURSE_POT) | 0) : Math.random() * CURSE_POT | 0;
+    const pick = () => N.turnPts >= 300 && Math.random() < 0.5 ? CURSE_POT + (Math.random() * (CURSES.length - CURSE_POT) | 0) : Math.random() * CURSE_POT | 0;
+    let c = pick(); for (let k = 0; k < 6 && N.recent && N.recent.includes(c); k++) c = pick(); // nicht gleich wieder derselbe Spruch
+    N.curse = c; N.recent = [c, ...(N.recent || [])].slice(0, 8);
     N.log = `${pname(N.players[N.cur])} hat Pech: keine Punkte${N.turnPts ? ` – ${N.turnPts} sind weg` : ''}.`;
     clearTimeout(net.next); net.next = setTimeout(nextTurn, 2800);
   } else N.sub = 'choose';
@@ -909,7 +1018,7 @@ function startGame() {
   for (const p of N.players) p.score = 0;
   N.tpts = [0, 0, 0, 0];
   if (isTeam()) { // Zugreihenfolge: Team 1 Spieler 1, Team 2 Spieler 1, …, dann Team 1 Spieler 2, Team 2 Spieler 2, …
-    const by = []; for (let t = 0; t < N.settings.teams; t++) by.push(N.players.filter(p => p.team === t));
+    const by = []; for (let t = 0; t < N.settings.teams; t++) by.push(N.players.filter(p => p.team === t).sort((a, b) => (a.slot | 0) - (b.slot | 0)));
     const order = [], rows = Math.max(...by.map(b => b.length));
     for (let r = 0; r < rows; r++) for (const b of by) if (b[r]) order.push(b[r]);
     N.players = order;
@@ -929,7 +1038,7 @@ function removePlayer(id, text, quiet) {
   const gone = N.players[i];
   N.log = text || '';
   if (N.phase === 'play' && isTeam()) { // Teams bleiben gleich groß: ein Bot übernimmt den Platz
-    const b = newBot(gone.team, true); b.score = gone.score;
+    const b = newBot(gone.team, true, gone.slot); b.score = gone.score;
     N.players[i] = b;
     N.log = (text ? text + ' ' : '') + `${pname(b)} übernimmt den Platz.`;
     if (i === N.cur) { clearTimeout(net.next); beginTurn(); N.rollId++; }
@@ -945,22 +1054,30 @@ function removePlayer(id, text, quiet) {
   if (N.phase !== 'play') balance();
   if (!quiet) push();
 }
-// Spieler wählt sein Team (nur in der Lobby, nur wenn dort Platz ist)
-function setTeam(id, k) {
+// Spieler setzt sich auf einen Platz (nur in der Lobby, nur auf einen Platz ohne festen Spieler – ein Auffüll-Bot macht Platz)
+function setSeat(id, t, k) {
   const p = N.players.find(q => q.id === id), s = N.settings;
-  k = Number(k);
-  if (!p || p.bot || N.phase !== 'lobby' || s.mode !== 'team' || !Number.isInteger(k) || k < 0 || k >= s.teams || p.team === k) return false;
-  if (teamSize(k) >= s.per) return false;
-  p.team = k; balance(); push();
+  t = Number(t); k = Number(k);
+  if (!p || p.bot || N.phase !== 'lobby' || s.mode !== 'team') return false;
+  if (!Number.isInteger(t) || t < 0 || t >= s.teams || !Number.isInteger(k) || k < 0 || k >= s.per) return false;
+  if ((p.team === t && p.slot === k) || seatTaken(t, k, id)) return false;
+  p.team = t; p.slot = k; balance(); push();
   return true;
 }
-function addBot() {
+function addBot() { // normaler Modus: einfach einen Bot dazu
   if (!isHost() || N.phase !== 'lobby' || seats() >= capacity()) return;
-  const t = isTeam() ? openTeam() : 0;
-  if (t < 0) return;
-  const a = isTeam() && N.players.find(p => p.auto && p.team === t);
-  if (a) a.auto = false; // ein Auffüll-Bot in diesem Team bleibt einfach fest dabei
-  else N.players.push(newBot(t, false));
+  if (isTeam()) { const t = openTeam(); if (t >= 0) addBotAt(t, freeSlot(t)); return; }
+  N.players.push(newBot(0, false));
+  N.log = '';
+  balance(); push();
+}
+function addBotAt(t, k) { // Team-Modus: der Gastgeber setzt einen Bot auf genau diesen Platz
+  const s = N.settings;
+  if (!isHost() || N.phase !== 'lobby' || !isTeam()) return;
+  if (!Number.isInteger(t) || t < 0 || t >= s.teams || !Number.isInteger(k) || k < 0 || k >= s.per || seatTaken(t, k)) return;
+  const a = N.players.find(p => p.auto && p.team === t && p.slot === k);
+  if (a) a.auto = false; // der Auffüll-Bot auf diesem Platz bleibt einfach fest dabei
+  else N.players.push(newBot(t, false, k));
   N.log = '';
   balance(); push();
 }
@@ -1141,7 +1258,7 @@ function cleanState(m) {
     settings: { max: Math.min(16, Math.max(2, n(s.max, 16))), target: n(s.target) || 4000, joker: n(s.joker, 3),
       mode: s.mode === 'team' ? 'team' : 'normal', teams, per: Math.min(Math.floor(16 / teams), Math.max(1, n(s.per, 8))), lvl: LEVELS[s.lvl] ? s.lvl : 'medium' },
     players: m.players.slice(0, 16).map(p => ({ id: clip(p.id, 24), name: clip(p.name) || 'Spieler', score: n(p.score), on: p.on !== false,
-      bot: LEVELS[p.bot] ? p.bot : '', auto: !!p.auto, team: n(p.team, 3), wins: n(p.wins, 9999) })),
+      bot: LEVELS[p.bot] ? p.bot : '', auto: !!p.auto, team: n(p.team, 3), slot: n(p.slot, 15), wins: n(p.wins, 9999) })),
     host: clip(m.host, 24), cur: n(m.cur, 15), dice: Array.isArray(m.dice) ? m.dice.slice(0, 6).map(die) : [],
     sel: Array.isArray(m.sel) ? m.sel.map(Number).filter(i => i >= 0 && i < 6) : [],
     kept: Array.isArray(m.kept) ? m.kept.slice(0, 12).map(k => ({ d: (k.d || []).slice(0, 6).map(die), s: n(k.s) })) : [],
@@ -1176,7 +1293,7 @@ function hostSet(k, v) {
     if (v === 'team') { // alle gleichmäßig auf die Teams verteilen (der Gastgeber zuerst)
       fixSeats();
       const ps = N.players.filter(p => !p.auto); ps.forEach(p => { p.team = -1; });
-      for (const p of ps) p.team = Math.max(0, openTeam());
+      for (const p of ps) { p.team = Math.max(0, openTeam()); p.slot = Math.max(0, freeSlot(p.team, p.id)); }
       if (s.target < TEAM_MIN) s.target = 5000; // im Team-Modus zählen die Punkte aller Mitglieder – kurze Ziele wären sofort erreicht
     } else { s.max = Math.max(s.max, Math.min(16, seats())); s.target = Math.min(s.target, SOLO_MAX); }
   } else if (k === 'teams' || k === 'per') { s[k] = v; fixSeats(); }
@@ -1808,12 +1925,24 @@ function lvlPick(p) {
   return `<select class="mini" data-lvl="${esc(p.id)}" aria-label="Stufe von ${esc(pname(p))}">` +
     Object.entries(LEVELS).map(([k, v]) => `<option value="${k}"${p.bot === k ? ' selected' : ''}>${v}</option>`).join('') + '</select>';
 }
-function lobbyRow(p, host) {
-  return `<li><span class="nm${p.bot ? ' bot' : ''}">${p.id === N.host ? CROWN : ''}${esc(pname(p))}${youTag(p)}</span>${p.bot ? '' : netSlot(p.id)}<span class="sp"></span>` +
+const slotNo = (t, k) => `<span class="sn" aria-label="Platz ${k + 1}">${k + 1}</span>`;
+function lobbyRow(p, host, t) {
+  const seat = t != null; // Team-Modus: mit Platznummer
+  return `<li>${seat ? slotNo(t, p.slot) : ''}<span class="nm${p.bot ? ' bot' : ''}">${p.id === N.host ? CROWN : ''}${esc(pname(p))}${youTag(p)}</span>${p.bot ? '' : netSlot(p.id)}<span class="sp"></span>` +
     winBadge(p) + (!p.bot && !p.on ? '<span class="badge off">offline</span>' : '') + // den Gastgeber zeigt die Krone
     (p.auto ? '<span class="badge bot fill" title="Füllt das Team auf, damit alle Teams gleich groß sind">springt ein</span>' : '') +
     (p.bot ? (host ? lvlPick(p) : `<span class="badge bot">${LEVELS[p.bot]}</span>`) : '') +
+    (seat && p.auto ? sitIcon(t, p.slot) : '') + // einen Auffüll-Bot kann man jederzeit vom Platz schubsen
     (host && p.id !== myId && !p.auto ? kickIcon(p) : '') + '</li>';
+}
+function sitIcon(t, k) {
+  return `<button class="kick ico sit" data-seat="${t}:${k}" type="button" title="Hier sitzen" aria-label="Team ${t + 1}, Platz ${k + 1}: hier sitzen">` +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
+}
+function emptyRow(t, k, host) { // freier Platz: draufdrücken setzt dich hin; der Gastgeber kann auch einen Bot hinsetzen
+  return `<li class="slot">${slotNo(t, k)}<button class="seat" data-seat="${t}:${k}" type="button" aria-label="Team ${t + 1}, Platz ${k + 1}: hier sitzen">` +
+    '<span class="fp">Freier Platz</span><span class="go">Hier sitzen</span></button>' +
+    (host ? `<button class="b alt small addb" data-addbot="${t}:${k}" type="button" aria-label="Bot auf Team ${t + 1}, Platz ${k + 1} setzen">+ Bot</button>` : '') + '</li>';
 }
 function kickIcon(p) {
   return `<button class="kick ico" data-kick="${esc(p.id)}" title="${esc(pname(p))} entfernen" aria-label="${esc(pname(p))} entfernen">` +
@@ -1829,13 +1958,20 @@ function renderLobby() {
   if (!team) lh = `<ul class="plist">${N.players.map(p => lobbyRow(p, host)).join('')}</ul>`;
   else {
     const me = N.players.find(p => p.id === myId);
-    lh = '';
+    lh = '<div class="tgrid">';
     for (let t = 0; t < s.teams; t++) {
-      const mem = N.players.filter(p => p.team === t), c = teamSize(t), mine = me && me.team === t;
-      lh += `<div class="tblock" style="--tc:${TEAM_C[t]}"><div class="thead">${teamDot(t)}Team ${t + 1}<span class="lbl" style="font-weight:700">${c}/${s.per}</span><span class="sp"></span>` +
-        (mine ? '<span class="badge">dein Team</span>' : c < s.per ? `<button class="b alt small" data-team="${t}" type="button">Beitreten</button>` : '<span class="badge off">voll</span>') +
-        `</div>${mem.length ? `<ul class="plist">${mem.map(p => lobbyRow(p, host)).join('')}</ul>` : '<div class="empty">noch leer</div>'}</div>`;
+      const c = teamSize(t), mine = me && me.team === t;
+      let rows = '';
+      for (let k = 0; k < s.per; k++) { // jeder Platz einzeln: fester Spieler, sonst Auffüll-Bot, sonst frei
+        const p = N.players.find(q => !q.auto && q.team === t && q.slot === k) || N.players.find(q => q.auto && q.team === t && q.slot === k);
+        rows += p ? lobbyRow(p, host, t) : emptyRow(t, k, host);
+      }
+      const all = N.players.filter(q => q.team === t).length; // mit Auffüll-Bots, so wie man es in der Liste sieht
+      lh += `<div class="tblock" style="--tc:${TEAM_C[t]}"><div class="thead">${teamDot(t)}Team ${t + 1}<span class="lbl" style="font-weight:700">${all}/${s.per}</span><span class="sp"></span>` +
+        (mine ? '<span class="badge">dein Team</span>' : c >= s.per ? '<span class="badge off">voll</span>' : '') +
+        `</div><ul class="plist">${rows}</ul></div>`;
     }
+    lh += '</div>';
   }
   const box = $('l-players');
   // nicht neu aufbauen, solange jemand eine Bot-Stufe auswählt (bei aufgeklappter Liste liegt der Fokus auf einer Option darin)
@@ -1844,7 +1980,7 @@ function renderLobby() {
   $('l-msg').textContent = msg || N.log || (alone ? (host ? 'Warte auf Mitspieler – schick ihnen den Link oder füge Bots hinzu.' : 'Warte auf Mitspieler.') : (host ? '' : 'Warte, bis der Gastgeber startet.'));
   $('l-start').classList.toggle('hidden', !host);
   $('l-start').disabled = alone;
-  $('l-addbot').classList.toggle('hidden', !host);
+  $('l-addbot').classList.toggle('hidden', !host || team); // im Team-Modus setzt man Bots direkt auf einen freien Platz
   $('l-addbot').disabled = used >= cap;
   $('l-hostnote').classList.toggle('hidden', host);
   // Einstellungen
@@ -2011,8 +2147,10 @@ document.addEventListener('click', e => {
   }
   const d = e.target.closest('#g-dice .die');
   if (d) { toggleDie(+d.dataset.i); return; }
-  const tm = e.target.closest('[data-team]');
-  if (tm && N) { if (isHost()) setTeam(myId, +tm.dataset.team); else send({ t: 'team', team: +tm.dataset.team }); return; }
+  const st = e.target.closest('[data-seat]');
+  if (st && N) { const [t, k] = st.dataset.seat.split(':').map(Number); if (isHost()) setSeat(myId, t, k); else send({ t: 'seat', team: t, slot: k }); return; }
+  const ab = e.target.closest('[data-addbot]');
+  if (ab && N && isHost()) { const [t, k] = ab.dataset.addbot.split(':').map(Number); addBotAt(t, k); return; }
   const md = e.target.closest('#s-mode [data-mode]');
   if (md && isHost()) { hostSet('mode', md.dataset.mode); return; }
   if (e.target.id === 'o-again' && isHost()) startGame();
