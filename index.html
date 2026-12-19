@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Farkle</title>
+<meta name="description" content="Farkle: das Würfelspiel Zehntausend online mit 2 bis 8 Spielern. Lobby erstellen, Freunde per Link einladen, mit oder ohne Totenkopf-Joker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;
+  --bg:#1f130d; --wood:#3a2418; --wood2:#4a2f1f; --felt:#5b1a22; --felt2:#4a141b;
+  --ink:#f6ecdc; --muted:#cdb9a0; --brass:#e2ad4b; --bone:#f3e9d6; --pip:#2a1a12;
+  --jk:#1c1614; --jkpip:#efe3cc; --bad:#ff8a7a; --good:#9fdc8a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip;
+  background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 2px,transparent 2px 90px),radial-gradient(ellipse at 50% -10%,rgba(226,173,75,.22),transparent 60%)}
+main{max-width:1100px;margin:0 auto;padding:20px max(16px,4vw) 40px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{font:400 clamp(40px,7vw,58px)/1.05 "Pirata One",Georgia,serif;margin:0;color:var(--brass);letter-spacing:.01em}
+h2{font:400 28px/1.1 "Pirata One",Georgia,serif;margin:0;color:var(--brass)}
+.tag{color:var(--muted);margin:0}
+.hidden{display:none!important}
+.panel{background:var(--wood);border-radius:22px;padding:clamp(16px,3vw,24px);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 14px 30px rgba(0,0,0,.35)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.stack{display:grid;gap:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+label.f{display:grid;gap:6px;font-weight:700}
+input.t,select{min-height:46px;border-radius:12px;border:2px solid transparent;padding:0 14px;font:500 17px "Alegreya Sans",system-ui,sans-serif;background:var(--bone);color:var(--pip);width:100%}
+input.t:focus-visible,select:focus-visible,button:focus-visible,.die:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+#j-code{text-transform:lowercase;letter-spacing:.1em}
+button{font:700 17px "Alegreya Sans",system-ui,sans-serif;cursor:pointer}
+.b{appearance:none;border:0;border-radius:999px;min-height:48px;padding:0 22px;background:var(--brass);color:#2a1a0c;box-shadow:0 3px 0 #9a6f22}
+.b:active{transform:translateY(2px);box-shadow:0 1px 0 #9a6f22}
+.b.alt{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px rgba(246,236,220,.5)}
+.b.small{min-height:44px;padding:0 14px;font-size:15px}
+.b:disabled{opacity:.4;cursor:default;transform:none}
+.b.wide{width:100%}
+.or{color:var(--muted);text-align:center;font-size:15px}
+.msg{background:rgba(0,0,0,.28);border-radius:12px;padding:10px 14px;margin:0;font-size:15px}
+.msg:empty{display:none}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:center}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+.showcase{background:radial-gradient(ellipse at 50% 40%,var(--felt),var(--felt2));border-radius:28px;border:10px solid var(--wood2);min-height:260px;display:grid;place-items:center;padding:24px;box-shadow:inset 0 0 40px rgba(0,0,0,.5)}
+.showcase .dice{justify-content:center}
+/* Lobby */
+.code{font:400 40px/1 "Pirata One",Georgia,serif;letter-spacing:.12em;color:var(--brass)}
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.plist li{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.22);border-radius:14px;padding:8px 10px 8px 14px;min-height:56px}
+.plist .nm{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{font-size:13px;font-weight:700;border-radius:999px;padding:2px 10px;background:rgba(226,173,75,.2);color:var(--brass);white-space:nowrap}
+.badge.off{background:rgba(255,138,122,.16);color:var(--bad)}
+.kick{appearance:none;border:0;background:transparent;color:var(--bad);min-height:44px;padding:0 10px;border-radius:10px;font-size:15px}
+.kick:hover{background:rgba(255,138,122,.12)}
+.switch{display:flex;align-items:center;gap:12px;font-weight:700;cursor:pointer;min-height:44px}
+.switch input{width:24px;height:24px;accent-color:var(--brass)}
+/* Spieltisch */
+.table{background:radial-gradient(ellipse at 50% 35%,var(--felt),var(--felt2));border:12px solid var(--wood2);border-radius:30px;padding:clamp(14px,3vw,26px);box-shadow:inset 0 0 50px rgba(0,0,0,.55),0 16px 34px rgba(0,0,0,.4);display:grid;gap:16px}
+.turnline{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.turnline b{font:400 30px/1.1 "Pirata One",Georgia,serif;color:var(--bone)}
+.pot{font-weight:800;color:var(--brass);font-size:20px}
+.dice{display:flex;flex-wrap:wrap;gap:clamp(6px,2vw,18px);min-height:calc(var(--s) + 24px);align-items:center;padding:6px 0}
+.tablebox{--s:clamp(36px,10.5vw,70px)}
+@media(max-width:480px){.table{border-width:8px}}
+.die{--h:calc(var(--s) / 2);width:var(--s);height:var(--s);perspective:700px;border-radius:18%;transition:transform .15s;position:relative;background:none;border:0;padding:0}
+.die.sel{transform:translateY(-10px)}
+.die.sel::after{content:"";position:absolute;inset:-7px;border-radius:24%;border:3px solid var(--brass);box-shadow:0 0 18px rgba(226,173,75,.6)}
+.die.can{cursor:pointer}
+.die.toss{animation:toss .9s cubic-bezier(.3,.6,.4,1)}
+@keyframes toss{0%{transform:translate(-40px,-50px) scale(1.15)}55%{transform:translate(4px,6px) scale(.98)}75%{transform:translate(-2px,-4px)}100%{transform:none}}
+.cube{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform 1s cubic-bezier(.15,.75,.3,1)}
+.fc{position:absolute;inset:0;border-radius:18%;background:var(--bone);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:14%;gap:2%;backface-visibility:hidden;
+  box-shadow:inset 0 -5px 0 rgba(0,0,0,.14),inset 0 3px 0 rgba(255,255,255,.6)}
+.fc i{border-radius:50%;margin:12%;background:transparent}
+.fc i.p{background:var(--pip);box-shadow:inset 0 2px 1px rgba(0,0,0,.5)}
+.jk .fc{background:var(--jk);box-shadow:inset 0 -5px 0 rgba(0,0,0,.4),inset 0 2px 0 rgba(255,255,255,.12)}
+.jk .fc i.p{background:var(--jkpip);box-shadow:none}
+.fc svg{grid-area:1/1/4/4;width:100%;height:100%}
+.f1{transform:translateZ(var(--h))}.f6{transform:rotateY(180deg) translateZ(var(--h))}
+.f2{transform:rotateY(90deg) translateZ(var(--h))}.f5{transform:rotateY(-90deg) translateZ(var(--h))}
+.f3{transform:rotateX(90deg) translateZ(var(--h))}.f4{transform:rotateX(-90deg) translateZ(var(--h))}
+.flat{width:var(--k);height:var(--k);position:relative}
+.flat .fc{transform:none}
+.keptbox{--k:clamp(30px,7vw,40px);background:rgba(0,0,0,.22);border-radius:16px;padding:10px 12px;display:grid;gap:6px}
+.kept{display:flex;flex-wrap:wrap;gap:12px;align-items:center;min-height:var(--k)}
+.kept .grp{display:flex;gap:4px;align-items:center;padding-right:10px;border-right:1px solid rgba(255,255,255,.15)}
+.kept .grp:last-child{border-right:0}
+.kept .grp small{margin-left:4px;color:var(--brass);font-weight:800}
+.lbl{font-size:14px;color:var(--muted);font-weight:700}
+.controls{display:flex;gap:10px;flex-wrap:wrap}
+.controls .b{flex:1 1 180px}
+.selinfo{font-weight:700;min-height:26px}
+.selinfo.bad{color:var(--bad)}
+.banner{border-radius:14px;padding:12px 16px;font-weight:800;font-size:19px;text-align:center;animation:pop .35s 1s both}
+.banner.bad{background:rgba(0,0,0,.4);color:var(--bad)}
+.banner.good{background:rgba(226,173,75,.18);color:var(--brass)}
+@keyframes pop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+.log{color:var(--muted);font-size:15px;margin:0;min-height:22px}
+/* Punktestand */
+.board{display:grid;gap:8px;list-style:none;margin:0;padding:0}
+.board li{background:rgba(0,0,0,.22);border-radius:14px;padding:10px 12px;display:grid;gap:6px}
+.board li.cur{background:rgba(226,173,75,.16);box-shadow:inset 0 0 0 2px var(--brass)}
+.board .top{display:flex;align-items:center;gap:8px}
+.board .nm{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board .pts{font-weight:800;font-size:20px}
+.bar{height:8px;border-radius:99px;background:rgba(0,0,0,.35);overflow:hidden}
+.bar span{display:block;height:100%;background:var(--brass);border-radius:99px;transition:width .5s}
+details{background:rgba(0,0,0,.2);border-radius:14px;padding:4px 14px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.rules{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:15px;padding-bottom:12px}
+.rules b{color:var(--brass);text-align:right}
+.winner{text-align:center;display:grid;gap:10px;padding:8px 0}
+.winner .big{font:400 clamp(36px,7vw,52px)/1.05 "Pirata One",Georgia,serif;color:var(--brass)}
+@media (prefers-reduced-motion:reduce){.cube{transition:none}.die.toss{animation:none}.banner{animation:none}.bar span{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Farkle</h1>
+    <p class="tag">Zehntausend für 2 bis 8 Spieler – jeder am eigenen Handy</p>
+  </header>
+
+  <!-- Startseite -->
+  <section id="v-home" class="hero">
+    <div class="showcase tablebox"><div class="dice" id="demo"></div></div>
+    <div class="panel stack">
+      <h2>An den Tisch setzen</h2>
+      <label class="f">Dein Name
+        <input class="t" id="h-name" maxlength="16" placeholder="z. B. Jonas" autocomplete="nickname">
+      </label>
+      <button class="b wide" id="h-create">Lobby erstellen</button>
+      <div class="or">oder mit Code beitreten</div>
+      <form class="row" id="h-join">
+        <input class="t" id="j-code" maxlength="6" placeholder="Code, z. B. k7m2qa" autocomplete="off" aria-label="Lobby-Code" style="flex:1 1 150px;width:auto">
+        <button class="b alt" type="submit">Beitreten</button>
+      </form>
+      <p class="msg" id="h-msg" role="status"></p>
+    </div>
+  </section>
+
+  <!-- Lobby -->
+  <section id="v-lobby" class="grid2 hidden">
+    <div class="panel stack">
+      <div class="row" style="justify-content:space-between"><h2>Lobby</h2><span class="code" id="l-code"></span></div>
+      <div class="stack" style="gap:6px">
+        <div class="lbl">Einladungslink</div>
+        <div class="row">
+          <input class="t" id="l-link" readonly aria-label="Einladungslink" style="flex:1 1 200px;width:auto">
+          <button class="b small" id="l-copy">Kopieren</button>
+        </div>
+      </div>
+      <div class="row" style="justify-content:space-between"><div class="lbl" id="l-count"></div></div>
+      <ul class="plist" id="l-players"></ul>
+      <p class="msg" id="l-msg" role="status"></p>
+      <div class="row">
+        <button class="b" id="l-start">Spiel starten</button>
+        <button class="b alt" id="l-leave">Lobby verlassen</button>
+      </div>
+    </div>
+    <div class="panel stack">
+      <h2>Einstellungen</h2>
+      <p class="tag" id="l-hostnote">Nur der Gastgeber kann das ändern.</p>
+      <label class="f">Spieler in der Lobby
+        <select id="s-max"></select>
+      </label>
+      <label class="f">Zielpunktzahl
+        <select id="s-target">
+          <option value="1500">1.500 – ganz kurz</option>
+          <option value="2000">2.000 – kurz</option>
+          <option value="3000">3.000</option>
+          <option value="4000">4.000 – normal</option>
+          <option value="5000">5.000</option>
+          <option value="8000">8.000 – lang</option>
+          <option value="10000">10.000 – klassisch</option>
+        </select>
+      </label>
+      <label class="switch"><input type="checkbox" id="s-joker"> Totenkopf-Joker spielen</label>
+      <p class="tag" style="font-size:15px">Mit Joker hat jeder einen schwarzen Würfel im Satz. Statt der Eins zeigt er einen Totenkopf, und der zählt als jede beliebige Zahl.</p>
+      <details>
+        <summary>Punkte-Tabelle</summary>
+        <div class="rules" id="rules"></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- Spiel -->
+  <section id="v-game" class="grid2 hidden">
+    <div class="table tablebox">
+      <div class="turnline"><b id="g-turn"></b><span class="pot" id="g-pot"></span></div>
+      <div class="dice" id="g-dice" aria-label="Gewürfelte Würfel"></div>
+      <div id="g-banner"></div>
+      <div class="selinfo" id="g-sel"></div>
+      <div class="controls" id="g-controls">
+        <button class="b" id="g-roll">Würfeln</button>
+        <button class="b alt" id="g-bank">Sichern</button>
+      </div>
+      <div class="keptbox">
+        <div class="lbl">Zur Seite gelegt in diesem Zug</div>
+        <div class="kept" id="g-kept"></div>
+      </div>
+      <p class="log" id="g-log"></p>
+    </div>
+    <div class="stack">
+      <div class="panel stack" id="g-over" style="display:none"></div>
+      <div class="panel stack">
+        <div class="row" style="justify-content:space-between"><h2>Punkte</h2><span class="lbl" id="g-target"></span></div>
+        <ul class="board" id="g-board"></ul>
+        <p class="msg" id="g-msg" role="status"></p>
+      </div>
+      <details>
+        <summary>Punkte-Tabelle</summary>
+        <div class="rules" id="rules2"></div>
+      </details>
+      <div class="row"><button class="b alt small" id="g-leave">Spiel verlassen</button></div>
+    </div>
+  </section>
+</main>
+
+<!-- MQTT: Verbindung zu den Vermittler-Servern -->
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const rid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+const clip = (v, n = 16) => String(v == null ? '' : v).slice(0, n);
+const store = {
+  get(k, f) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch (e) { return f; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const myId = (() => { try { let v = sessionStorage.getItem('wt-id'); if (!v) { v = rid(); sessionStorage.setItem('wt-id', v); } return v; } catch (e) { return rid(); } })();
+let myName = store.get('wt-name', '');
+
+/* ================= Würfel zeichnen ================= */
+const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+const SKULL = '<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#efe3cc" d="M50 12c-20 0-34 14-34 33 0 11 5 19 12 24v10c0 4 3 7 7 7h4v-8h6v8h10v-8h6v8h4c4 0 7-3 7-7V69c7-5 12-13 12-24 0-19-14-33-34-33z"/><ellipse cx="37" cy="47" rx="9" ry="10" fill="#1c1614"/><ellipse cx="63" cy="47" rx="9" ry="10" fill="#1c1614"/><path d="M50 58l-6 10h12z" fill="#1c1614"/></svg>';
+function faceHTML(v, j) {
+  if (j && v === 1) return SKULL;
+  let h = ''; for (let k = 0; k < 9; k++) h += `<i class="${PIPS[v].includes(k) ? 'p' : ''}"></i>`;
+  return h;
+}
+const SHOW = { 1: [0, 0], 6: [0, 180], 2: [0, -90], 5: [0, 90], 3: [-90, 0], 4: [90, 0] };
+function cubeHTML(d) {
+  let f = ''; for (let v = 1; v <= 6; v++) f += `<div class="fc f${v}">${faceHTML(v, d.j)}</div>`;
+  const [x, y] = SHOW[d.v];
+  return `<div class="cube" style="transform:rotateX(${x}deg) rotateY(${y}deg)">${f}</div>`;
+}
+function flatHTML(d) { return `<div class="flat${d.j ? ' jk' : ''}"><div class="fc">${faceHTML(d.v, d.j)}</div></div>`; }
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function spin(el, v) {
+  const cube = el.querySelector('.cube');
+  if (reduce) return;
+  const [x, y] = SHOW[v];
+  cube.style.transition = 'none';
+  cube.style.transform = `rotateX(${Math.random() * 360 | 0}deg) rotateY(${Math.random() * 360 | 0}deg)`;
+  el.classList.remove('toss'); void el.offsetWidth;
+  cube.style.transition = '';
+  el.classList.add('toss');
+  const kx = 2 + (Math.random() * 2 | 0), ky = 2 + (Math.random() * 2 | 0);
+  cube.style.transform = `rotateX(${x + 360 * kx}deg) rotateY(${y + 360 * ky}deg)`;
+}
+
+/* ================= Punkte ================= */
+const memo = new Map();
+function bestUse(c) { // c[1..6]; alle Würfel müssen zählen, sonst -1
+  const key = c.join(',');
+  if (memo.has(key)) return memo.get(key);
+  let total = 0; for (let i = 1; i <= 6; i++) total += c[i];
+  if (!total) return 0;
+  let best = -1;
+  const tryRun = (from, to, pts) => {
+    for (let i = from; i <= to; i++) if (!c[i]) return;
+    for (let i = from; i <= to; i++) c[i]--;
+    const r = bestUse(c); if (r >= 0) best = Math.max(best, pts + r);
+    for (let i = from; i <= to; i++) c[i]++;
+  };
+  tryRun(1, 6, 1500); tryRun(1, 5, 500); tryRun(2, 6, 750);
+  for (let v = 1; v <= 6; v++) for (let n = 3; n <= c[v]; n++) {
+    c[v] -= n; const r = bestUse(c); c[v] += n;
+    if (r >= 0) best = Math.max(best, (v === 1 ? 1000 : v * 100) * 2 ** (n - 3) + r);
+  }
+  if (c[1]) { c[1]--; const r = bestUse(c); c[1]++; if (r >= 0) best = Math.max(best, 100 + r); }
+  if (c[5]) { c[5]--; const r = bestUse(c); c[5]++; if (r >= 0) best = Math.max(best, 50 + r); }
+  memo.set(key, best);
+  return best;
+}
+function scoreDice(ds) { // ds: [{v,j}]; Totenkopf = Joker (j && v===1)
+  if (!ds.length) return -1;
+  const c = [0, 0, 0, 0, 0, 0, 0]; let wild = 0;
+  for (const d of ds) { if (d.j && d.v === 1) wild++; else c[d.v]++; }
+  let best = -1;
+  const go = k => {
+    if (k === wild) { best = Math.max(best, bestUse(c)); return; }
+    for (let f = 1; f <= 6; f++) { c[f]++; go(k + 1); c[f]--; }
+  };
+  go(0);
+  return best;
+}
+function hasScore(ds) {
+  for (let m = 1; m < 1 << ds.length; m++) if (scoreDice(ds.filter((_, i) => m >> i & 1)) > 0) return true;
+  return false;
+}
+const RULES = [['1', '100'], ['5', '50'], ['Drei Einsen', '1.000'], ['Drei Gleiche (2–6)', 'Augen × 100'], ['Vier Gleiche', 'doppelt so viel wie drei'], ['Fünf Gleiche', 'nochmal doppelt'], ['Sechs Gleiche', 'nochmal doppelt'], ['1-2-3-4-5', '500'], ['2-3-4-5-6', '750'], ['1 bis 6', '1.500'], ['Totenkopf', 'zählt als jede Zahl']];
+$('rules').innerHTML = $('rules2').innerHTML = RULES.map(([a, b]) => `<b>${b}</b><span>${a}</span>`).join('') +
+  '<b></b><span>Jeder Würfel, den du zur Seite legst, muss Punkte bringen. Bringt ein Wurf gar nichts, sind die Punkte des Zugs weg. Alle sechs gewertet? Dann darfst du mit allen sechs weiterwürfeln.</span>';
+
+/* ================= Netz (MQTT-Vermittler) ================= */
+const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+const ROOT = 'wuerfeltaverne-q8z2/';
+let net = null;   // {role, code, clients, up, hostAlive, timers…}
+let N = null;     // Spielstand (beim Gastgeber das Original, bei Gästen die letzte Kopie)
+let msg = '';
+let localSel = [], selRoll = -1;
+const role = () => net && net.role;
+const isHost = () => role() === 'host';
+
+function setMsg(t) { msg = t || ''; render(); }
+function newCode() { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < 6; i++) s += a[Math.random() * a.length | 0]; return s; }
+function setHash(c) { try { history.replaceState(null, '', c ? '#' + c : location.pathname + location.search); } catch (e) {} }
+function connectAll(opts, onMsg, onUp) {
+  return BROKERS.map(url => {
+    const c = mqtt.connect(url, Object.assign({ clientId: 'wt_' + rid(), keepalive: 20, reconnectPeriod: 3000, connectTimeout: 8000, clean: true }, opts));
+    c.on('message', (t, p) => { let m = null; const s = p.toString(); if (s) { try { m = JSON.parse(s); } catch (e) {} } onMsg(t, m); });
+    c.on('connect', () => onUp(c));
+    c.on('error', () => {});
+    return c;
+  });
+}
+function pub(topic, obj, retain) {
+  if (!net) return;
+  const s = obj == null ? '' : JSON.stringify(obj);
+  for (const c of net.clients) if (c.connected) c.publish(topic, s, { qos: 1, retain: !!retain });
+}
+function noLib() { if (window.mqtt) return false; setMsg('Der Online-Dienst konnte nicht geladen werden. Prüfe dein Internet und lade die Seite neu.'); return true; }
+
+function leave(text) {
+  if (net) {
+    const n = net; net = null;
+    clearInterval(n.tick); clearInterval(n.ping); clearTimeout(n.fail); clearTimeout(n.next);
+    const T = ROOT + n.code;
+    for (const c of n.clients) {
+      try {
+        if (c.connected) {
+          if (n.role === 'host') { c.publish(T + '/state', '', { qos: 1, retain: true }); c.publish(T + '/alive', '', { qos: 1, retain: true }); }
+          else c.publish(T + '/p', JSON.stringify({ t: 'bye', id: myId, aid: rid() }), { qos: 1 });
+        }
+        c.end(false);
+      } catch (e) {}
+    }
+  }
+  N = null;
+  try { sessionStorage.removeItem('wt-host'); } catch (e) {}
+  setHash('');
+  msg = text || '';
+  render();
+}
+
+/* ---------- Gastgeber ---------- */
+const seen = new Set();
+function hostLobby(code, keep) {
+  if (noLib()) return;
+  leave();
+  code = code || newCode();
+  const T = ROOT + code;
+  N = keep || { sid: rid(), v: 0, phase: 'lobby', settings: { max: 8, target: 4000, joker: true }, players: [], kicked: [], host: myId,
+    cur: 0, starter: 0, dice: [], sel: [], kept: [], turnPts: 0, rollId: 0, sub: 'start', jk: true, log: '', winner: null };
+  N.host = myId;
+  let me0 = N.players.find(p => p.id === myId);
+  if (!me0) N.players.unshift(me0 = { id: myId, name: myName || 'Gastgeber', score: 0 });
+  me0.name = myName || me0.name;
+  for (const p of N.players) p.seen = p.id === myId ? Infinity : Date.now();
+  const me = net = { role: 'host', code, clients: [], up: false };
+  msg = 'Lobby wird erstellt …';
+  render();
+  me.clients = connectAll(
+    { will: { topic: T + '/alive', payload: JSON.stringify({ on: false }), qos: 1, retain: true } },
+    (t, m) => { if (net === me && t === T + '/p' && m) fromPlayer(m); },
+    cl => {
+      if (net !== me) return;
+      cl.subscribe(T + '/p', { qos: 1 });
+      cl.publish(T + '/alive', JSON.stringify({ on: true }), { qos: 1, retain: true });
+      cl.publish(T + '/state', JSON.stringify(N), { qos: 1, retain: true });
+      if (!me.up) { me.up = true; clearTimeout(me.fail); setHash(code); persist(); setMsg(''); }
+    });
+  me.fail = setTimeout(() => { if (net === me && !me.up) setMsg('Keine Verbindung zum Online-Dienst. Prüfe dein Internet – es wird weiter versucht.'); }, 10000);
+  me.tick = setInterval(() => hostTick(me), 3000);
+  if (N.phase === 'play' && N.sub === 'farkle') me.next = setTimeout(nextTurn, 2600);
+}
+
+function push() {
+  if (!isHost()) return;
+  N.v++;
+  for (const p of N.players) p.on = p.id === myId || Date.now() - p.seen < 15000;
+  persist();
+  pub(ROOT + net.code + '/state', N, true);
+  render();
+}
+function persist() { try { sessionStorage.setItem('wt-host', JSON.stringify({ code: net.code, N })); } catch (e) {} }
+
+function hostTick(me) {
+  if (net !== me) return;
+  let changed = false;
+  for (const p of N.players) {
+    const on = p.id === myId || Date.now() - p.seen < 15000;
+    if (on !== p.on) changed = true;
+  }
+  const cp = N.players[N.cur];
+  if (N.phase === 'play' && cp && cp.id !== myId && Date.now() - cp.seen > 25000 && N.sub !== 'farkle') {
+    N.log = `${cp.name} ist offline – der Zug wird übersprungen.`;
+    nextTurn(); return;
+  }
+  if (changed) push();
+}
+
+function fromPlayer(m) {
+  const id = clip(m.id, 24);
+  if (!id || id === myId) return;
+  if (m.aid) { if (seen.has(m.aid)) return; seen.add(m.aid); if (seen.size > 800) seen.clear(); }
+  const p = N.players.find(q => q.id === id);
+  if (m.t === 'hello') {
+    if (N.kicked.includes(id)) { push(); return; }
+    const name = clip(m.name) || 'Spieler';
+    if (p) { p.seen = Date.now(); if (p.name !== name) { p.name = name; push(); } else if (!p.on) push(); return; }
+    if (N.phase === 'lobby' && N.players.length < N.settings.max) { N.players.push({ id, name, score: 0, seen: Date.now() }); push(); }
+    else push(); // voll oder Spiel läuft: der andere sieht es am Stand
+    return;
+  }
+  if (!p) return;
+  const wasOff = !p.on; p.seen = Date.now();
+  if (m.t === 'bye') { removePlayer(id, `${p.name} hat den Tisch verlassen.`); return; }
+  if (m.t === 'drop') { p.seen = Date.now() - 15000; push(); return; } // offline; nach 10 s ohne Rückkehr wird der Zug übersprungen
+  if (m.t === 'act') act(id, m);
+  else if (wasOff) push();
+}
+
+function act(id, m) {
+  if (N.phase !== 'play') return;
+  const cp = N.players[N.cur];
+  if (!cp || cp.id !== id) return;
+  if (m.rollId !== N.rollId) return;
+  const sel = Array.isArray(m.sel) ? [...new Set(m.sel.map(Number).filter(i => Number.isInteger(i) && i >= 0 && i < N.dice.length))] : [];
+  if (m.a === 'sel') { if (N.sub === 'choose') { N.sel = sel; push(); } return; }
+  if (m.a === 'roll') doRoll(sel);
+  else if (m.a === 'bank') doBank(sel);
+}
+
+function rollDice(n, withJoker) {
+  const ds = [];
+  for (let i = 0; i < n; i++) ds.push({ v: 1 + (Math.random() * 6 | 0), j: withJoker && i === n - 1 });
+  return ds;
+}
+function beginTurn() {
+  Object.assign(N, { dice: [], sel: [], kept: [], turnPts: 0, sub: 'start', jk: N.settings.joker });
+}
+function doRoll(sel) {
+  let n;
+  if (N.sub === 'start') n = 6;
+  else if (N.sub === 'choose') {
+    const picked = sel.map(i => N.dice[i]);
+    const s = scoreDice(picked);
+    if (s <= 0) return;
+    N.turnPts += s;
+    N.kept.push({ d: picked, s });
+    if (picked.some(d => d.j)) N.jk = false;
+    n = N.dice.length - picked.length;
+    if (n === 0) { n = 6; N.jk = N.settings.joker; N.log = `${N.players[N.cur].name} hat alle Würfel gewertet – nochmal alle sechs!`; }
+  } else return;
+  N.dice = rollDice(n, N.jk);
+  N.rollId++; N.sel = [];
+  if (!hasScore(N.dice)) {
+    N.sub = 'farkle';
+    N.log = `${N.players[N.cur].name} hat Pech: keine Punkte${N.turnPts ? ` – ${N.turnPts} sind weg` : ''}.`;
+    clearTimeout(net.next); net.next = setTimeout(nextTurn, 2800);
+  } else N.sub = 'choose';
+  push();
+}
+function doBank(sel) {
+  if (N.sub !== 'choose') return;
+  const picked = sel.map(i => N.dice[i]);
+  const s = scoreDice(picked);
+  if (s <= 0) return;
+  const p = N.players[N.cur], total = N.turnPts + s;
+  p.score += total;
+  N.kept.push({ d: picked, s }); N.turnPts = total; N.dice = []; N.sel = [];
+  N.log = `${p.name} sichert ${total} Punkte.`;
+  if (p.score >= N.settings.target) { N.phase = 'over'; N.winner = p.id; push(); return; }
+  nextTurn();
+}
+function nextTurn() {
+  if (!N || N.phase !== 'play') return;
+  clearTimeout(net && net.next);
+  N.cur = (N.cur + 1) % N.players.length;
+  beginTurn(); push();
+}
+function startGame() {
+  if (N.players.length < 2) return;
+  for (const p of N.players) p.score = 0;
+  Object.assign(N, { phase: 'play', winner: null, log: '', cur: N.starter % N.players.length, rollId: N.rollId + 1 });
+  N.starter++;
+  beginTurn(); push();
+}
+function removePlayer(id, text, kick) {
+  const i = N.players.findIndex(p => p.id === id);
+  if (i < 0 || id === myId) return;
+  N.players.splice(i, 1);
+  if (kick && !N.kicked.includes(id)) N.kicked.push(id);
+  N.log = text || '';
+  if (N.phase === 'play') {
+    if (N.players.length < 2) { N.phase = 'lobby'; N.log = (text ? text + ' ' : '') + 'Zu wenige Spieler – zurück in der Lobby.'; }
+    else if (i < N.cur) N.cur--;
+    else if (i === N.cur) { clearTimeout(net.next); N.cur = N.cur % N.players.length; beginTurn(); N.rollId++; }
+  }
+  push();
+}
+
+/* ---------- Gast ---------- */
+function joinLobby(code) {
+  if (noLib()) return;
+  leave();
+  const T = ROOT + code;
+  const me = net = { role: 'guest', code, clients: [], up: false, hostAlive: null, sid: null, v: -1 };
+  msg = 'Verbinde mit der Lobby …';
+  render();
+  me.clients = connectAll(
+    // Bricht die Verbindung ab (Neuladen, Bildschirmsperre), gilt man nur als offline – nicht als gegangen
+    { will: { topic: T + '/p', payload: JSON.stringify({ t: 'drop', id: myId, aid: rid() }), qos: 1, retain: false } },
+    (t, m) => {
+      if (net !== me) return;
+      if (t === T + '/alive') {
+        me.hostAlive = !!(m && m.on);
+        if (!me.hostAlive) msg = N ? 'Der Gastgeber ist nicht mehr da. Sobald er zurück ist, geht es weiter.' : 'Diese Lobby ist nicht mehr offen.';
+        else if (/nicht mehr/.test(msg)) { msg = ''; hello(); }
+        render();
+      } else if (t === T + '/state') {
+        if (!m || !Array.isArray(m.players)) return;
+        if (m.sid === me.sid && m.v <= me.v) return; // ältere Kopie vom zweiten Server
+        me.sid = m.sid; me.v = m.v;
+        N = cleanState(m);
+        clearTimeout(me.fail);
+        if (N.kicked.includes(myId)) { leave('Der Gastgeber hat dich aus der Lobby entfernt.'); return; }
+        if (!N.players.some(p => p.id === myId)) {
+          if (N.phase !== 'lobby') msg = 'Das Spiel läuft schon – du schaust zu.';
+          else if (N.players.length >= N.settings.max) msg = 'Die Lobby ist voll.';
+          else { hello(); }
+        } else if (/Verbinde|voll|schaust/.test(msg)) msg = '';
+        render();
+      }
+    },
+    cl => {
+      if (net !== me) return;
+      cl.subscribe([T + '/alive', T + '/state'], { qos: 1 });
+      if (!me.up) { me.up = true; setHash(code); }
+      hello();
+    });
+  me.ping = setInterval(() => { if (net === me && N && N.players.some(p => p.id === myId)) send({ t: 'ping' }); }, 5000);
+  me.fail = setTimeout(() => {
+    if (net === me && !N) setMsg(me.up ? 'Diese Lobby gibt es nicht (mehr). Prüfe den Code oder lass dir einen neuen Link schicken.' : 'Keine Verbindung zum Online-Dienst. Prüfe dein Internet – es wird weiter versucht.');
+  }, 9000);
+}
+function send(o) { if (net) pub(ROOT + net.code + '/p', Object.assign({ id: myId, name: myName, aid: rid() }, o)); }
+function hello() { send({ t: 'hello' }); }
+
+function cleanState(m) {
+  const n = (v, max = 1e6) => Math.max(0, Math.min(max, Number(v) | 0));
+  const die = d => ({ v: Math.min(6, Math.max(1, n(d && d.v, 6))), j: !!(d && d.j) });
+  const s = m.settings || {};
+  return {
+    sid: String(m.sid), v: n(m.v, 1e9), phase: ['lobby', 'play', 'over'].includes(m.phase) ? m.phase : 'lobby',
+    settings: { max: Math.min(8, Math.max(2, n(s.max, 8))), target: n(s.target) || 4000, joker: !!s.joker },
+    players: m.players.slice(0, 8).map(p => ({ id: clip(p.id, 24), name: clip(p.name) || 'Spieler', score: n(p.score), on: p.on !== false })),
+    kicked: Array.isArray(m.kicked) ? m.kicked.map(k => clip(k, 24)) : [],
+    host: clip(m.host, 24), cur: n(m.cur, 7), dice: Array.isArray(m.dice) ? m.dice.slice(0, 6).map(die) : [],
+    sel: Array.isArray(m.sel) ? m.sel.map(Number).filter(i => i >= 0 && i < 6) : [],
+    kept: Array.isArray(m.kept) ? m.kept.slice(0, 12).map(k => ({ d: (k.d || []).slice(0, 6).map(die), s: n(k.s) })) : [],
+    turnPts: n(m.turnPts), rollId: n(m.rollId, 1e9), sub: ['start', 'choose', 'farkle'].includes(m.sub) ? m.sub : 'start',
+    log: clip(m.log, 140), winner: m.winner ? clip(m.winner, 24) : null
+  };
+}
+
+/* ---------- Aktionen (von beiden Seiten) ---------- */
+function myTurn() { return N && N.phase === 'play' && N.players[N.cur] && N.players[N.cur].id === myId && (isHost() || net.hostAlive !== false); }
+function doAction(a) {
+  if (!myTurn()) return;
+  const sel = localSel.slice();
+  if (isHost()) { if (a === 'roll') doRoll(sel); else if (a === 'bank') doBank(sel); }
+  else send({ t: 'act', a, sel, rollId: N.rollId });
+}
+function toggleDie(i) {
+  if (!myTurn() || N.sub !== 'choose') return;
+  localSel = localSel.includes(i) ? localSel.filter(k => k !== i) : [...localSel, i];
+  if (isHost()) { N.sel = localSel.slice(); push(); }
+  else { send({ t: 'act', a: 'sel', sel: localSel, rollId: N.rollId }); render(); }
+}
+function hostSet(k, v) { if (!isHost() || N.phase !== 'lobby') return; N.settings[k] = v; push(); }
+
+function fromHash() {
+  const m = /^#([a-z0-9]{6})$/.exec(location.hash || '');
+  if (!m || (net && net.code === m[1])) return;
+  let h = null; try { h = JSON.parse(sessionStorage.getItem('wt-host') || 'null'); } catch (e) {}
+  if (h && h.code === m[1] && h.N) hostLobby(m[1], h.N); // Gastgeber hat neu geladen
+  else joinLobby(m[1]);
+}
+
+/* ================= Anzeige ================= */
+let drawnRoll = -1, drawnKey = '';
+function render() {
+  const inGame = N && N.players.some(p => p.id === myId);
+  const view = !net || !N ? 'home' : N.phase === 'lobby' ? (inGame ? 'lobby' : 'home') : 'game';
+  $('v-home').classList.toggle('hidden', view !== 'home');
+  $('v-lobby').classList.toggle('hidden', view !== 'lobby');
+  $('v-game').classList.toggle('hidden', view !== 'game');
+  $('h-msg').textContent = view === 'home' ? msg : '';
+  if (document.activeElement !== $('h-name') && $('h-name').value !== myName) $('h-name').value = myName;
+  if (view === 'lobby') renderLobby();
+  if (view === 'game') renderGame();
+}
+
+function renderLobby() {
+  const host = isHost();
+  $('l-code').textContent = net.code;
+  const link = location.href.split('#')[0] + '#' + net.code;
+  if ($('l-link').value !== link) $('l-link').value = link;
+  $('l-count').textContent = `${N.players.length} von ${N.settings.max} Plätzen belegt`;
+  $('l-players').innerHTML = N.players.map(p => `<li><span class="nm">${esc(p.name)}${p.id === myId ? ' (du)' : ''}</span>` +
+    (p.id === N.host ? '<span class="badge">Gastgeber</span>' : '') + (!p.on ? '<span class="badge off">offline</span>' : '') +
+    (host && p.id !== myId ? `<button class="kick" data-kick="${esc(p.id)}" aria-label="${esc(p.name)} entfernen">Entfernen</button>` : '') + '</li>').join('');
+  $('l-msg').textContent = msg || N.log || (N.players.length < 2 ? 'Warte auf Mitspieler – schick ihnen den Link.' : (host ? '' : 'Warte, bis der Gastgeber startet.'));
+  $('l-start').classList.toggle('hidden', !host);
+  $('l-start').disabled = N.players.length < 2;
+  $('l-hostnote').classList.toggle('hidden', host);
+  const mx = $('s-max');
+  const opts = []; for (let k = 2; k <= 8; k++) opts.push(`<option value="${k}" ${k < N.players.length ? 'disabled' : ''}>${k} Spieler</option>`);
+  const oh = opts.join(''); if (mx.dataset.h !== oh) { mx.innerHTML = oh; mx.dataset.h = oh; }
+  mx.value = String(N.settings.max); $('s-target').value = String(N.settings.target); $('s-joker').checked = N.settings.joker;
+  for (const id of ['s-max', 's-target', 's-joker']) $(id).disabled = !host;
+}
+
+function renderGame() {
+  const cp = N.players[N.cur] || { name: '?' }, mine = myTurn();
+  const over = N.phase === 'over';
+  if (N.rollId !== selRoll) { selRoll = N.rollId; localSel = []; }
+  const sel = mine ? localSel : N.sel;
+
+  $('g-turn').textContent = over ? 'Spiel vorbei' : (mine ? 'Du bist dran' : `${cp.name} ist dran`);
+  $('g-pot').textContent = !over && N.turnPts ? `${N.turnPts} im Topf` : '';
+  $('g-target').textContent = `Ziel: ${N.settings.target.toLocaleString('de-DE')}`;
+
+  // Würfel: nur bei neuem Wurf neu aufbauen, sonst nur Auswahl umschalten
+  const box = $('g-dice');
+  const key = N.rollId + ':' + N.dice.length;
+  if (key !== drawnKey) {
+    const fresh = N.rollId !== drawnRoll && drawnRoll !== -1;
+    drawnKey = key; drawnRoll = N.rollId;
+    box.innerHTML = N.dice.map((d, i) => `<button class="die${d.j ? ' jk' : ''}" data-i="${i}" aria-label="Würfel ${i + 1}: ${d.j && d.v === 1 ? 'Totenkopf' : d.v}">${cubeHTML(d)}</button>`).join('');
+    if (fresh && N.dice.length) box.querySelectorAll('.die').forEach((el, i) => spin(el, N.dice[i].v));
+  }
+  box.querySelectorAll('.die').forEach((el, i) => {
+    el.classList.toggle('sel', sel.includes(i));
+    el.classList.toggle('can', mine && N.sub === 'choose');
+    el.disabled = !(mine && N.sub === 'choose');
+  });
+
+  // Auswahl und Knöpfe
+  const picked = sel.filter(i => N.dice[i]).map(i => N.dice[i]);
+  const s = picked.length ? scoreDice(picked) : 0;
+  let info = '', bad = false;
+  if (!over && N.sub === 'choose') {
+    if (!picked.length) info = mine ? 'Tippe die Würfel an, die du zur Seite legen willst.' : `${cp.name} wählt Würfel aus …`;
+    else if (s <= 0) { info = 'So geht das nicht – jeder gewählte Würfel muss Punkte bringen.'; bad = true; }
+    else info = `Auswahl: +${s}  ·  zusammen ${N.turnPts + s}`;
+  } else if (!over && N.sub === 'start') info = mine ? 'Dein Zug – wirf die Würfel!' : `${cp.name} greift zum Würfelbecher …`;
+  $('g-sel').textContent = info; $('g-sel').classList.toggle('bad', bad);
+
+  $('g-banner').innerHTML = !over && N.sub === 'farkle' ? `<div class="banner bad">Pech gehabt – keine Punkte!</div>` : '';
+  $('g-controls').classList.toggle('hidden', !mine || over || N.sub === 'farkle');
+  const left = N.dice.length - picked.length;
+  $('g-roll').textContent = N.sub === 'start' ? 'Würfeln' : `Weiterwürfeln (${left === 0 ? 6 : left} Würfel)`;
+  $('g-roll').disabled = N.sub === 'choose' && s <= 0;
+  $('g-bank').textContent = s > 0 ? `Sichern: ${N.turnPts + s}` : 'Sichern';
+  $('g-bank').classList.toggle('hidden', N.sub !== 'choose');
+  $('g-bank').disabled = s <= 0;
+
+  const kh = N.kept.map(k => `<span class="grp">${k.d.map(flatHTML).join('')}<small>+${k.s}</small></span>`).join('');
+  if ($('g-kept').dataset.h !== kh) { $('g-kept').innerHTML = kh || '<span class="lbl" style="font-weight:400">noch nichts</span>'; $('g-kept').dataset.h = kh; }
+  $('g-log').textContent = N.log;
+
+  // Punktestand
+  const host = isHost();
+  $('g-board').innerHTML = N.players.map((p, i) => `<li class="${i === N.cur && !over ? 'cur' : ''}"><div class="top"><span class="nm">${esc(p.name)}${p.id === myId ? ' (du)' : ''}</span>` +
+    (!p.on ? '<span class="badge off">offline</span>' : '') +
+    (host && p.id !== myId ? `<button class="kick" data-kick="${esc(p.id)}" aria-label="${esc(p.name)} entfernen">Entfernen</button>` : '') +
+    `<span class="pts">${p.score.toLocaleString('de-DE')}</span></div><div class="bar"><span style="width:${Math.min(100, p.score / N.settings.target * 100)}%"></span></div></li>`).join('');
+  $('g-msg').textContent = msg;
+
+  // Siegerbereich
+  const ov = $('g-over');
+  if (over) {
+    const w = N.players.find(p => p.id === N.winner);
+    const t = w ? (w.id === myId ? 'Du hast gewonnen!' : `${esc(w.name)} gewinnt!`) : 'Spiel vorbei';
+    const h = `<div class="winner"><div class="big">${t}</div><div class="tag">${w ? w.score.toLocaleString('de-DE') + ' Punkte' : ''}</div></div>` +
+      (host ? '<div class="row"><button class="b" id="o-again">Nochmal spielen</button><button class="b alt" id="o-lobby">Zur Lobby</button></div>' : '<p class="tag" style="text-align:center">Der Gastgeber kann eine neue Runde starten.</p>');
+    if (ov.dataset.h !== h) { ov.innerHTML = h; ov.dataset.h = h; }
+    ov.style.display = '';
+  } else { ov.style.display = 'none'; ov.dataset.h = ''; }
+}
+
+/* ================= Bedienung ================= */
+$('h-name').addEventListener('input', e => { myName = clip(e.target.value.trim()); store.set('wt-name', myName); });
+$('h-create').addEventListener('click', () => {
+  if (!myName) { $('h-name').focus(); setMsg('Gib zuerst deinen Namen ein.'); return; }
+  hostLobby();
+});
+$('h-join').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!myName) { $('h-name').focus(); setMsg('Gib zuerst deinen Namen ein.'); return; }
+  const c = $('j-code').value.trim().toLowerCase().replace(/^.*#/, '');
+  if (!/^[a-z0-9]{6}$/.test(c)) { setMsg('Ein Code hat 6 Zeichen, z. B. k7m2qa.'); return; }
+  joinLobby(c);
+});
+$('l-copy').addEventListener('click', async () => {
+  const inp = $('l-link');
+  try { await navigator.clipboard.writeText(inp.value); $('l-copy').textContent = 'Kopiert!'; }
+  catch (e) { inp.focus(); inp.select(); $('l-copy').textContent = 'Markiert'; }
+  setTimeout(() => { $('l-copy').textContent = 'Kopieren'; }, 1800);
+});
+$('l-link').addEventListener('focus', e => e.target.select());
+$('l-start').addEventListener('click', () => { if (isHost()) startGame(); });
+$('l-leave').addEventListener('click', () => leave());
+$('g-leave').addEventListener('click', () => leave());
+$('s-max').addEventListener('change', e => hostSet('max', Math.max(N.players.length, +e.target.value)));
+$('s-target').addEventListener('change', e => hostSet('target', +e.target.value));
+$('s-joker').addEventListener('change', e => hostSet('joker', e.target.checked));
+document.addEventListener('click', e => {
+  const k = e.target.closest('[data-kick]');
+  if (k && isHost()) { const p = N.players.find(q => q.id === k.dataset.kick); if (p) removePlayer(p.id, `${p.name} wurde entfernt.`, true); return; }
+  const d = e.target.closest('#g-dice .die');
+  if (d) { toggleDie(+d.dataset.i); return; }
+  if (e.target.id === 'o-again' && isHost()) startGame();
+  if (e.target.id === 'o-lobby' && isHost()) { N.phase = 'lobby'; N.log = ''; for (const p of N.players) p.score = 0; push(); }
+});
+$('g-roll').addEventListener('click', () => doAction('roll'));
+$('g-bank').addEventListener('click', () => doAction('bank'));
+addEventListener('hashchange', fromHash);
+
+// Würfel auf der Startseite
+{
+  const demo = [{ v: 1, j: false }, { v: 5, j: false }, { v: 3, j: false }, { v: 1, j: true }, { v: 6, j: false }];
+  const box = $('demo');
+  box.innerHTML = demo.map(d => `<div class="die${d.j ? ' jk' : ''}">${cubeHTML(d)}</div>`).join('');
+  const toss = () => { if (!$('v-home').classList.contains('hidden')) box.querySelectorAll('.die').forEach((el, i) => { demo[i].v = 1 + (Math.random() * 6 | 0); spin(el, demo[i].v); }); };
+  setTimeout(toss, 300); box.addEventListener('click', toss);
+}
+
+render();
+fromHash();
+}
+</script>
+</body>
+</html>
