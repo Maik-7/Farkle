@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Farkle</title>
-<meta name="description" content="Farkle: das Würfelspiel Zehntausend online mit Freunden und Bots, allein oder in Teams. Lobby erstellen, per Link einladen, mit oder ohne Totenkopf-Joker.">
+<title>Würfeltaverne</title>
+<meta name="description" content="Würfeltaverne: das Würfelspiel Zehntausend online mit Freunden und Bots, allein oder in Teams. Lobby erstellen, per Link einladen, mit oder ohne Totenkopf-Joker.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -26,7 +26,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:1.0625rem/1.5 "Alegreya
   background-repeat:repeat,no-repeat} /* der warme Schein oben nur einmal, nicht nach jeder Bildschirmhöhe erneut */
 main{max-width:70rem;margin:0 auto;padding:1.25rem max(1rem,4vw) 2.5rem}
 @media (min-width:600px) and (max-aspect-ratio:1/1){main{max-width:46rem}}
-@media (min-width:821px) and (min-aspect-ratio:1/1){main{max-width:58rem;padding:1.25rem max(1rem,2.5vw) 2.5rem}}
+@media (min-width:821px) and (min-aspect-ratio:1/1){main{max-width:58rem;padding:1.25rem max(1rem,2.5vw) 1.25rem}
+  main:has(#v-lobby:not(.hidden)){max-width:70rem} /* Lobby: mehr Breite, damit die Einstellungen zweispaltig passen */}
 header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:.75rem}
 .hright{display:flex;align-items:center;gap:.75rem}
 .snd{appearance:none;border:0;width:2.75rem;height:2.75rem;border-radius:999px;display:grid;place-items:center;background:rgba(0,0,0,.28);color:var(--brass);padding:0}
@@ -35,7 +36,16 @@ header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;
 /* Lautstärke: Knopf schaltet an/aus, Regler stellt die Lautstärke ein */
 .vol{display:flex;align-items:center;gap:.125rem;background:rgba(0,0,0,.28);border-radius:999px;padding:0 .75rem 0 0}
 .vol .snd{background:transparent}
-input[type=range]{accent-color:var(--brass);cursor:pointer;margin:0}
+/* Regler selbst gestaltet, damit sie in jedem Browser gleich aussehen (Opera, Chrome, Safari, Firefox);
+   --p = gefüllter Anteil, wird per Skript gesetzt */
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer;margin:0;--p:50%}
+input[type=range]:disabled{cursor:default;opacity:.5}
+input[type=range]::-webkit-slider-runnable-track{height:.375rem;border-radius:999px;background:linear-gradient(var(--brass),var(--brass)) 0 0/var(--p) 100% no-repeat,rgba(246,236,220,.16)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:1.125rem;height:1.125rem;margin-top:-.375rem;border-radius:50%;background:var(--bone);border:.1875rem solid var(--brass);box-shadow:0 1px 3px rgba(0,0,0,.45)}
+input[type=range]::-moz-range-track{height:.375rem;border-radius:999px;background:rgba(246,236,220,.16)}
+input[type=range]::-moz-range-progress{height:.375rem;border-radius:999px;background:var(--brass)}
+input[type=range]::-moz-range-thumb{box-sizing:border-box;width:1.125rem;height:1.125rem;border-radius:50%;background:var(--bone);border:.1875rem solid var(--brass);box-shadow:0 1px 3px rgba(0,0,0,.45)}
+input[type=range]:focus-visible{outline:3px solid var(--brass);outline-offset:3px;border-radius:999px}
 .vol input[type=range]{width:5.5rem;height:1.5rem}
 .vol.off input[type=range]{opacity:.45}
 @media (max-width:479px){.hright{flex:1 1 100%}.vol{flex:1 1 0}.vol input[type=range]{flex:1;width:auto}}
@@ -48,8 +58,16 @@ h2{font:400 1.75rem/1.1 "Pirata One",Georgia,serif;margin:0;color:var(--brass)}
 /* Eine Spalte auf Handys und Tablets im Hochformat, zwei Spalten auf breiten Bildschirmen */
 .grid2{display:grid;grid-template-columns:minmax(0,1fr);gap:1.25rem;align-items:start}
 .hero{display:grid;grid-template-columns:minmax(0,1fr);gap:1.5rem;align-items:center}
+/* Tablets im Hochformat: Lobby und Einstellungen nebeneinander; im Spiel ein großer Tisch und darunter die Punkte
+   zweispaltig, damit alles auf einen Bildschirm passt */
+@media (min-width:700px) and (max-aspect-ratio:1/1){
+  #v-lobby{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+  #v-game .tray{--below:42rem}
+  #g-board{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media (min-width:821px) and (min-aspect-ratio:1/1){
   .grid2{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+  #v-lobby{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
 .stack{display:grid;gap:.875rem}
@@ -58,9 +76,31 @@ h2{font:400 1.75rem/1.1 "Pirata One",Georgia,serif;margin:0;color:var(--brass)}
 .f{display:grid;gap:.375rem;font-weight:700}
 input.t,select{min-height:2.875rem;border-radius:.75rem;border:2px solid transparent;padding:0 .875rem;font:500 1.0625rem "Alegreya Sans",system-ui,sans-serif;background:var(--bone);color:var(--pip);width:100%}
 input.t:focus-visible,select:focus-visible,button:focus-visible,.die:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+/* Auswahlfelder: eigener runder Pfeil statt des eckigen Windows-Aussehens */
+select{-webkit-appearance:none;appearance:none;cursor:pointer;padding-right:2.5rem;
+  background:var(--bone) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5l4.5 4.5 4.5-4.5' fill='none' stroke='%232a1a12' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right .875rem center/.75rem auto}
+select:disabled{cursor:default;opacity:.65}
+/* Browser, die es können (Chrome, Opera, Edge), bekommen auch eine selbst gestaltete Liste beim Aufklappen;
+   Safari und Firefox zeigen weiter ihre eigene, die dort ohnehin schön aussieht */
+@supports (appearance:base-select){
+  select,select::picker(select){appearance:base-select}
+  select{display:flex;align-items:center}
+  select::picker-icon{display:none}
+  select::picker(select){background:var(--wood2);color:var(--ink);border:1px solid rgba(246,236,220,.16);border-radius:.875rem;padding:.3125rem;margin-block:.375rem;
+    box-shadow:0 .875rem 2rem rgba(0,0,0,.55);font:500 1.0625rem "Alegreya Sans",system-ui,sans-serif;
+    transition:opacity .14s,translate .14s,display .14s allow-discrete,overlay .14s allow-discrete}
+  select:not(:open)::picker(select){opacity:0;translate:0 -.25rem}
+  @starting-style{select:open::picker(select){opacity:0;translate:0 -.25rem}}
+  select option{display:flex;align-items:center;gap:.625rem;min-height:2.5rem;padding:.375rem .75rem;border-radius:.5625rem;cursor:pointer}
+  select option::checkmark{order:1;margin-inline-start:auto;color:var(--brass)}
+  select option:hover,select option:focus-visible{background:rgba(226,173,75,.2);outline:none}
+  select option:checked{color:var(--brass);font-weight:700}
+  select option:disabled{opacity:.4;cursor:default;background:none}
+  select.mini::picker(select){font-size:.9375rem}
+}
 #j-code{text-transform:uppercase;letter-spacing:.14em;font-weight:700;flex:1 1 9.375rem;width:auto}
 #j-code::placeholder{text-transform:none;letter-spacing:normal;font-weight:500}
-#l-link{flex:1 1 12.5rem;width:auto}
+#l-link{flex:1 1 8rem;width:auto}
 button{font:700 1.0625rem "Alegreya Sans",system-ui,sans-serif;cursor:pointer}
 .b{appearance:none;border:0;border-radius:999px;min-height:3rem;padding:0 1.375rem;background:var(--brass);color:#2a1a0c;box-shadow:0 .1875rem 0 #9a6f22}
 .b:active{transform:translateY(.125rem);box-shadow:0 .0625rem 0 #9a6f22}
@@ -84,8 +124,15 @@ button{font:700 1.0625rem "Alegreya Sans",system-ui,sans-serif;cursor:pointer}
 /* Lobby */
 .code{font:800 2rem/1 "Alegreya Sans",system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--bone);background:rgba(0,0,0,.3);border-radius:.75rem;padding:.5rem .75rem .5rem 1rem}
 .plist{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
-.plist li{display:flex;align-items:center;gap:.625rem;background:rgba(0,0,0,.22);border-radius:.875rem;padding:.5rem .625rem .5rem .875rem;min-height:3.5rem}
+.plist li{display:flex;align-items:center;gap:.625rem;background:rgba(0,0,0,.22);border-radius:.875rem;padding:.375rem .5rem .375rem .875rem;min-height:3rem}
+/* Einstellungen: zwei Felder nebeneinander, sobald das Feld breit genug ist */
+#l-settings{container-type:inline-size}
+.sgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:.875rem .75rem}
+@container (min-width:19rem){.sgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:24rem){.sgrid select{padding-left:.625rem;padding-right:1.875rem;background-position:right .625rem center}}
+select{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .plist .nm,.board .nm{flex:0 1 auto;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nm.bot{color:#a9c0d6} /* Bots kühl blaugrau, echte Spieler cremeweiß */
 .sp{flex:1}
 .badge{font-size:.8125rem;font-weight:700;border-radius:999px;padding:.125rem .625rem;background:rgba(226,173,75,.2);color:var(--brass);white-space:nowrap}
 .badge.off{background:rgba(255,138,122,.16);color:var(--bad)}
@@ -97,18 +144,18 @@ button{font:700 1.0625rem "Alegreya Sans",system-ui,sans-serif;cursor:pointer}
 .badge.bot{background:rgba(246,236,220,.1);color:var(--muted)}
 .badge.win{background:rgba(226,173,75,.14);color:var(--brass);display:inline-flex;align-items:center;gap:.25rem}
 .cup{width:.9375rem;height:.9375rem}
-select.mini{min-height:2.25rem;width:auto;flex:none;padding:0 .5rem;font-size:.9375rem;border-radius:.625rem}
+select.mini{min-height:2.25rem;width:auto;flex:none;padding:0 1.75rem 0 .625rem;font-size:.9375rem;border-radius:.625rem;background-position:right .5rem center;background-size:.625rem auto}
 /* Teams: jede Mannschaft hat ihre Farbe (--tc) */
 .dot{width:.75rem;height:.75rem;border-radius:50%;background:var(--tc);display:inline-block;flex:none}
 .tblock{background:rgba(0,0,0,.16);border-radius:1rem;padding:.5rem;display:grid;gap:.375rem;border-left:.3125rem solid var(--tc)}
-.thead{display:flex;align-items:center;gap:.5rem;font-weight:800;padding:0 .25rem 0 .375rem;min-height:2.75rem}
+.thead{display:flex;align-items:center;gap:.5rem;font-weight:800;padding:0 .25rem 0 .375rem;min-height:2.5rem}
 .tblock .plist li{background:rgba(0,0,0,.2)}
 .tblock .empty{color:var(--muted);font-size:.9375rem;padding:.25rem .5rem}
 @media (max-width:479px){
   .badge.fill{display:none}
   .tblock{padding:.375rem}
   .plist li{gap:.5rem;padding:.375rem .375rem .375rem .75rem}
-  select.mini{padding:0 .25rem;font-size:.875rem}
+  select.mini{padding:0 1.375rem 0 .5rem;font-size:.875rem;background-position:right .375rem center}
 }
 .seg{display:flex;gap:.25rem;background:rgba(0,0,0,.28);border-radius:999px;padding:.25rem}
 .seg button{flex:1;appearance:none;border:0;background:transparent;color:var(--ink);min-height:2.5rem;border-radius:999px;font-size:1rem}
@@ -195,6 +242,15 @@ select.mini{min-height:2.25rem;width:auto;flex:none;padding:0 .5rem;font-size:.9
 .mem .mp{color:var(--muted);font-variant-numeric:tabular-nums;font-weight:700}
 .mem .nm{font-weight:500!important}
 .mem .kick{min-height:2rem}
+/* Sakra-Sprechblase: kommt wie im Comic aus dem Namen des Pechvogels, bleibt ein paar Sekunden und verblasst dann */
+.board li,.mem .m{position:relative}
+.say{position:absolute;left:.375rem;bottom:calc(100% - .5rem);z-index:6;width:max-content;max-width:min(17rem,calc(100% - .75rem));
+  background:var(--bone);color:var(--pip);border-radius:1rem 1rem 1rem .25rem;padding:.375rem .75rem .5rem;font-size:.9375rem;font-weight:700;line-height:1.25;
+  box-shadow:0 .5rem 1.25rem rgba(0,0,0,.5),inset 0 0 0 2px rgba(163,39,27,.25);transform-origin:1rem 100%;pointer-events:none;animation:say 7.5s both}
+.say b{display:block;font:400 1.375rem/1.05 "Pirata One",Georgia,serif;color:#a3271b;letter-spacing:.02em}
+.say::after{content:'';position:absolute;left:.75rem;top:calc(100% - 1px);border:.4375rem solid transparent;border-top-color:var(--bone);border-left-color:var(--bone)}
+@keyframes say{0%{opacity:0;transform:translateY(.5rem) scale(.55) rotate(-7deg)}5%{opacity:1;transform:scale(1.07) rotate(-1.5deg)}8%{transform:scale(1) rotate(-2deg)}
+  90%{opacity:1;transform:rotate(-2deg)}100%{opacity:0;transform:translateY(-.375rem) rotate(-2deg)}}
 details{background:rgba(0,0,0,.2);border-radius:.875rem;padding:.25rem .875rem}
 summary{cursor:pointer;font-weight:700;min-height:2.75rem;display:flex;align-items:center}
 .rules{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.25rem .875rem;font-size:.9375rem;padding-bottom:.75rem}
@@ -207,7 +263,7 @@ summary{cursor:pointer;font-weight:700;min-height:2.75rem;display:flex;align-ite
 <body>
 <main>
   <header>
-    <h1>Farkle</h1>
+    <h1>Würfeltaverne</h1>
     <div class="hright">
       <div class="vol"><button class="snd" id="mus" type="button" aria-pressed="true" aria-label="Musik"></button><input type="range" id="mus-vol" min="0" max="100" step="5" aria-label="Lautstärke Musik"></div>
       <div class="vol"><button class="snd" id="snd" type="button" aria-pressed="true" aria-label="Soundeffekte"></button><input type="range" id="snd-vol" min="0" max="100" step="5" aria-label="Lautstärke Soundeffekte"></div>
@@ -251,51 +307,53 @@ summary{cursor:pointer;font-weight:700;min-height:2.75rem;display:flex;align-ite
         <button class="b alt" id="l-leave">Lobby verlassen</button>
       </div>
     </div>
-    <div class="panel stack">
-      <h2>Einstellungen</h2>
-      <p class="tag" id="l-hostnote">Nur der Gastgeber kann das ändern.</p>
+    <div class="panel stack" id="l-settings">
+      <div class="row split"><h2>Einstellungen</h2><span class="lbl" id="l-hostnote">nur der Gastgeber</span></div>
       <div class="f">Spielmodus
         <div class="seg" id="s-mode" role="group" aria-label="Spielmodus">
           <button type="button" data-mode="normal" aria-pressed="true">Normal</button>
           <button type="button" data-mode="team" aria-pressed="false">Teams</button>
         </div>
       </div>
-      <label class="f" id="f-max">Plätze in der Lobby
-        <select id="s-max"></select>
-      </label>
-      <div class="stack hidden" id="f-team">
-        <label class="f">Anzahl Teams
+      <div class="sgrid">
+        <label class="f" id="f-max">Plätze in der Lobby
+          <select id="s-max"></select>
+        </label>
+        <label class="f hidden" id="f-teams">Anzahl Teams
           <select id="s-teams">
             <option value="2">2 Teams</option>
             <option value="3">3 Teams</option>
             <option value="4">4 Teams</option>
           </select>
         </label>
-        <label class="f">Plätze pro Team
+        <label class="f hidden" id="f-per">Plätze pro Team
           <span class="rangef"><input type="range" id="s-per" min="1" max="8" step="1"><output id="s-per-v" for="s-per"></output></span>
         </label>
-        <p class="tag small">Alle Teams sind gleich groß: Fehlen in einem Team Spieler, springen Bots ein. Die Teams sind abwechselnd dran, und die Punkte zählen fürs ganze Team.</p>
+        <label class="f">Zielpunktzahl
+          <select id="s-target">
+            <option value="1500">1.500 – ganz kurz</option>
+            <option value="2000">2.000 – kurz</option>
+            <option value="3000">3.000</option>
+            <option value="4000">4.000 – normal</option>
+            <option value="5000">5.000</option>
+            <option value="8000">8.000 – lang</option>
+            <option value="10000">10.000 – klassisch</option>
+            <option value="12000">12.000</option>
+            <option value="15000">15.000 – sehr lang</option>
+            <option value="20000">20.000 – Marathon</option>
+          </select>
+        </label>
+        <label class="f">Totenkopf-Würfel
+          <select id="s-joker">
+            <option value="0">Keine</option>
+            <option value="1">1 pro Spieler</option>
+            <option value="2">2 pro Spieler</option>
+            <option value="3">3 pro Spieler</option>
+          </select>
+        </label>
       </div>
-      <label class="f">Zielpunktzahl
-        <select id="s-target">
-          <option value="1500">1.500 – ganz kurz</option>
-          <option value="2000">2.000 – kurz</option>
-          <option value="3000">3.000</option>
-          <option value="4000">4.000 – normal</option>
-          <option value="5000">5.000</option>
-          <option value="8000">8.000 – lang</option>
-          <option value="10000">10.000 – klassisch</option>
-        </select>
-      </label>
-      <label class="f">Totenkopf-Würfel pro Spieler
-        <select id="s-joker">
-          <option value="0">Keine</option>
-          <option value="1">1 Totenkopf-Würfel</option>
-          <option value="2">2 Totenkopf-Würfel</option>
-          <option value="3">3 Totenkopf-Würfel</option>
-        </select>
-      </label>
-      <p class="tag small">Totenkopf-Würfel sind schwarz. Statt der Eins zeigen sie einen Totenkopf, und der zählt als jede beliebige Zahl.</p>
+      <p class="tag small hidden" id="f-team-note">Alle Teams sind gleich groß, fehlende Plätze füllen Bots. Die Teams sind abwechselnd dran, es zählen die Punkte des ganzen Teams – deshalb geht das Ziel hier von 3.000 bis 20.000.</p>
+      <p class="tag small">Totenkopf-Würfel sind schwarz: Statt der Eins zeigen sie einen Totenkopf, der als jede beliebige Zahl zählt.</p>
       <details>
         <summary>Punkte-Tabelle</summary>
         <div class="rules" id="rules"></div>
@@ -840,8 +898,12 @@ function nextTurn() {
   N.cur = (N.cur + 1) % N.players.length;
   beginTurn(); push();
 }
+const TEAM_MIN = 3000; // kleinste Zielpunktzahl im Team-Modus
+const SOLO_MAX = 10000; // größte Zielpunktzahl im normalen Modus (Teams dürfen bis 20.000)
 function startGame() {
   if (N.phase === 'play') N.phase = 'lobby';
+  if (isTeam() && N.settings.target < TEAM_MIN) N.settings.target = TEAM_MIN;
+  if (!isTeam() && N.settings.target > SOLO_MAX) N.settings.target = SOLO_MAX;
   balance();
   if (N.players.length < 2) return;
   for (const p of N.players) p.score = 0;
@@ -961,15 +1023,16 @@ function botKick() {
   me.botKey = key; clearTimeout(me.botT);
   const roll0 = N.rollId, sub0 = N.sub, sp = (a, b) => a + Math.random() * (b - a);
   const still = () => net === me && me.botKey === key && N.phase === 'play' && N.rollId === roll0 && N.sub === sub0 && N.players[N.cur] && N.players[N.cur].id === p.id;
-  if (sub0 === 'start') { me.botT = setTimeout(() => { if (still()) doRoll([]); }, sp(1100, 1700)); return; }
+  // Bots lassen sich etwas Zeit, damit alle mitbekommen, was sie tun (Würfel landen nach gut einer Sekunde)
+  if (sub0 === 'start') { me.botT = setTimeout(() => { if (still()) doRoll([]); }, sp(1500, 2300)); return; }
   const plan = botPlan(p);
   if (!plan) return;
-  const think = p.bot === 'hard' ? sp(900, 1600) : p.bot === 'easy' ? sp(500, 1100) : sp(700, 1300), sel = [];
+  const think = p.bot === 'hard' ? sp(1200, 2100) : p.bot === 'easy' ? sp(700, 1500) : sp(950, 1750), sel = [];
   const step = () => {
     if (!still()) return;
     if (sel.length < plan.idx.length) {
       sel.push(plan.idx[sel.length]); N.sel = sel.slice(); push();
-      me.botT = setTimeout(step, sel.length === plan.idx.length ? sp(700, 1000) : sp(280, 430));
+      me.botT = setTimeout(step, sel.length === plan.idx.length ? sp(1000, 1400) : sp(420, 620));
       return;
     }
     if (plan.bank) doBank(sel.slice()); else doRoll(sel.slice());
@@ -1114,8 +1177,10 @@ function hostSet(k, v) {
       fixSeats();
       const ps = N.players.filter(p => !p.auto); ps.forEach(p => { p.team = -1; });
       for (const p of ps) p.team = Math.max(0, openTeam());
-    } else s.max = Math.max(s.max, Math.min(16, seats()));
+      if (s.target < TEAM_MIN) s.target = 5000; // im Team-Modus zählen die Punkte aller Mitglieder – kurze Ziele wären sofort erreicht
+    } else { s.max = Math.max(s.max, Math.min(16, seats())); s.target = Math.min(s.target, SOLO_MAX); }
   } else if (k === 'teams' || k === 'per') { s[k] = v; fixSeats(); }
+  else if (k === 'target') s.target = s.mode === 'team' ? Math.max(TEAM_MIN, v) : Math.min(SOLO_MAX, v);
   else s[k] = v;
   balance(); push();
 }
@@ -1241,18 +1306,20 @@ function makeSynth(sr) {
     const key = Math.round(f * 10);
     if (harps[key]) return harps[key];
     const t60 = Math.min(3.4, Math.max(1.2, 3.8 - f / 280)), len = Math.ceil((t60 * 0.8 + 0.1) * sr);
-    const x = string(f, t60, 0.5, rnd(0.25, 0.32), len);
-    biquad(x, 'hp', 60); biquad(x, 'peak', 220, 1, 2); biquad(x, 'hs', 3000, 0.7, -6); biquad(x, 'lp', 7000);
+    const x = string(f, t60, 0.36, rnd(0.25, 0.32), len);
+    biquad(x, 'hp', 60); biquad(x, 'peak', 220, 1, 2); biquad(x, 'hs', 2200, 0.7, -9); biquad(x, 'lp', 5000);
     const atk = Math.ceil(0.002 * sr); for (let i = 0; i < atk; i++) x[i] *= i / atk;
     const fade = Math.ceil(0.15 * sr); for (let i = 0; i < fade; i++) x[len - 1 - i] *= i / fade;
     return (harps[key] = norm(x));
   }
 
   // ---- Holzflöte: weicher Grundton mit wenig Obertönen, Luftgeräusch, kurzer Anblas-Hauch und spätes Vibrato
+  // rec = Blockflöte: fast gleich, nur etwas mehr dritter Oberton und noch dunkler
   const flutes = {};
-  function flute(f, dur) {
-    const key = Math.round(f * 10) + ':' + Math.round(dur * 100);
+  function flute(f, dur, rec) {
+    const key = Math.round(f * 10) + ':' + Math.round(dur * 100) + (rec ? 'r' : '');
     if (flutes[key]) return flutes[key];
+    const H2 = rec ? .06 : .14, H3 = rec ? .1 : .06;
     const rel = 0.1, att = 0.05, len = Math.ceil((dur + rel + 0.02) * sr), x = new Float32Array(len), air = new Float32Array(len);
     const vibR = rnd(4.6, 5.3), sv = 1 - 0.1 * Math.max(0, dur - att) / Math.max(dur, 0.1);
     let ph = 0;
@@ -1260,15 +1327,59 @@ function makeSynth(sr) {
       const t = n / sr;
       const vib = t > 0.15 ? 0.004 * Math.min(1, (t - 0.15) / 0.25) * Math.sin(TAU * vibR * t) : 0, scoop = t < 0.05 ? -0.005 * (1 - t / 0.05) : 0;
       ph += f * (1 + vib + scoop) / sr;
-      const s = Math.sin(TAU * ph) + 0.14 * Math.sin(2 * TAU * ph) + 0.06 * Math.sin(3 * TAU * ph) + 0.02 * Math.sin(4 * TAU * ph);
+      const s = Math.sin(TAU * ph) + H2 * Math.sin(2 * TAU * ph) + H3 * Math.sin(3 * TAU * ph) + 0.02 * Math.sin(4 * TAU * ph);
       const env = t < att ? Math.sin(Math.PI / 2 * t / att) : t < dur ? 1 - 0.1 * (t - att) / Math.max(dur, 0.1) : sv * Math.max(0, 1 - (t - dur) / rel);
       x[n] = s * env;
       air[n] = (Math.random() * 2 - 1) * (env * 0.5 + (t < 0.035 ? 1.3 * (1 - t / 0.035) : 0));
     }
     biquad(air, 'bp', f * 2, 1.1);
     for (let n = 0; n < len; n++) x[n] += air[n] * 0.1;
-    biquad(x, 'lp', 4200);
+    biquad(x, 'lp', rec ? 3600 : 4200);
     return (flutes[key] = norm(x));
+  }
+
+  // ---- Fidel und Sackpfeife: genauso offline berechnet wie die Flöte – weicher Einsatz, leises Bogen- bzw. Luftgeräusch,
+  // Tonhöhe und Lautstärke schwanken ganz leicht (wie bei echten Musikern), dunkler Klangkörper, damit nichts sticht
+  const HELD = {
+    // Fidel: warme Saite, deren Obertöne schnell abfallen, Holzkörper mit Resonanzen um 290 und 540 Hz
+    fiddle: { harm: k => Math.pow(k, -1.5) * Math.exp(-k / 9), top: 4200, att: .09, rel: .16, vib: .0035, vibAt: .22, noise: .035, nf: 3, nq: .8,
+      body: [['hp', 170], ['peak', 290, 1.2, 4], ['peak', 540, 1.5, 2], ['peak', 1050, 1.4, 1.5], ['hs', 1700, .7, -12], ['lp', 2800]] },
+    // sanfte Sackpfeife (wie ein kleines Hümmelchen): nur leicht näselnd, ohne schrille Höhen
+    pipe: { harm: k => (k % 2 ? 1 : .55) * Math.pow(k, -1.25) * Math.exp(-k / 8), top: 3600, att: .025, rel: .06, vib: 0, vibAt: 1, noise: .02, nf: 2.5, nq: .9,
+      body: [['hp', 200], ['peak', 700, 1, 2], ['hs', 1500, .7, -12], ['lp', 2300]] }
+  };
+  const tables = {}, helds = {};
+  function table(kind, f) { // eine Schwingung mit den passenden Obertönen (nur unterhalb von „top“)
+    const key = kind + ':' + Math.round(f);
+    if (tables[key]) return tables[key];
+    const S = 2048, t = new Float32Array(S + 1), spec = HELD[kind];
+    for (let k = 1; f * k < spec.top; k++) { const a = spec.harm(k); for (let i = 0; i < S; i++) t[i] += a * Math.sin(TAU * k * i / S); }
+    norm(t); t[S] = t[0];
+    return (tables[key] = t);
+  }
+  function held(kind, f, dur) {
+    const key = kind + ':' + Math.round(f * 10) + ':' + Math.round(dur * 50);
+    if (helds[key]) return helds[key];
+    const spec = HELD[kind], tb = table(kind, f), S = tb.length - 1;
+    const att = Math.min(spec.att, dur * .5), rel = spec.rel, len = Math.ceil((dur + rel + .02) * sr);
+    const x = new Float32Array(len), nz = new Float32Array(len), vibR = rnd(4.8, 5.5), a = 8 / sr;
+    let ph = Math.random(), drift = 0, sway = 0;
+    for (let n = 0; n < len; n++) {
+      const t = n / sr;
+      drift += ((Math.random() * 2 - 1) - drift) * a; sway += ((Math.random() * 2 - 1) - sway) * a;
+      const vib = spec.vib && t > spec.vibAt ? spec.vib * Math.min(1, (t - spec.vibAt) / .3) * Math.sin(TAU * vibR * t) : 0;
+      const scoop = t < .04 ? -.005 * (1 - t / .04) : 0;
+      ph += f * (1 + vib + scoop + drift * .15) / sr; ph -= Math.floor(ph);
+      const p = ph * S, i = p | 0, s = tb[i] + (tb[i + 1] - tb[i]) * (p - i);
+      const env = t < att ? Math.sin(Math.PI / 2 * t / att) : t < dur ? 1 - .08 * (t - att) / Math.max(dur, .1) : .92 * Math.exp(-3 * (t - dur) / rel);
+      x[n] = s * env * (1 + sway * 3);
+      nz[n] = (Math.random() * 2 - 1) * env;
+    }
+    biquad(nz, 'bp', Math.min(f * spec.nf, 5000), spec.nq);
+    for (let n = 0; n < len; n++) x[n] += nz[n] * spec.noise * 4;
+    for (const [type, fq, q, db] of spec.body) biquad(x, type, fq, q, db);
+    const fl = Math.ceil(.01 * sr); for (let i = 0; i < fl; i++) x[len - 1 - i] *= i / fl;
+    return (helds[key] = norm(x));
   }
 
   // ---- Mischpult für ein Ereignis (Stereo); wird so lang, wie der letzte Klang ausklingt
@@ -1339,14 +1450,14 @@ function makeSynth(sr) {
       return [m, .3];
     }
   };
-  return { R, v, pluck, flute, harp, hz };
+  return { R, v, pluck, flute, harp, held, hz };
 }
 
 // ---- Hintergrundmusik: vier eigene Stücke, die sich abwechseln (dazwischen eine kurze Pause)
 // 1) Laute & Holzflöte – D-dorisch, 6/8, mit leisem Bordun
 // 2) Harfe & Blockflöte – A-äolisch, 3/4, ruhig
-// 3) Fidel-Tanz – G-mixolydisch, 6/8, flott, Laute und Rahmentrommel dazu
-// 4) Dudelsack & Rauschpfeifen – D-mixolydisch, Marsch im 4/4-Takt mit Bordun und Trommel
+// 3) Fidel-Tanz – G-mixolydisch, 6/8, warme tiefe Fidel, Laute und Rahmentrommel dazu
+// 4) Sackpfeife & Laute – D-mixolydisch, ruhiger 4/4-Takt, sanfte tiefe Sackpfeife mit Bordun
 // only: nur dieses Stück spielen (für Tests)
 function makeMusic(ctx, out, syn, only) {
   const hz = syn.hz, rnd = (a, b) => a + Math.random() * (b - a), GAP = 1.6;
@@ -1370,61 +1481,10 @@ function makeMusic(ctx, out, syn, only) {
   const bass = (k, t, g) => play(syn.pluck(hz(k), .18, 1), t + h(), g, -.25);
   const drum = (name, t, g) => play(syn.v(name, 4), t + h() * .5, g * rnd(.9, 1.08), 0);
 
-  // gehaltene Instrumente (Blockflöte, Fidel, Rauschpfeife, Dudelsack): Schwingung mit passenden Obertönen,
-  // dazu ein Filter als Klangkörper. Alle Höhen werden sanft abgerundet, damit nichts sticht.
-  const HARM = {
-    recorder: k => [0, 1, .2, .09, .04, .02, .01][k] || 0,
-    fiddle: k => (k % 2 ? 1 : .75) / k * Math.exp(-k / 20),
-    shawm: k => Math.pow(k, -.5) * Math.exp(-k / 13),
-    chanter: k => (k % 2 ? 1 : .5) * Math.pow(k, -.7) * Math.exp(-k / 11)
-  };
-  const BODY = {
-    recorder: { pan: .22, f: [['highpass', 250, .7], ['lowpass', 4800, .7]] },
-    fiddle: { pan: -.18, f: [['highpass', 160, .7], ['peaking', 300, 1, 4], ['peaking', 1350, 1.3, 3], ['highshelf', 3200, .7, -9], ['lowpass', 6000, .7]] },
-    shawm: { pan: .12, f: [['highpass', 220, .7], ['peaking', 1150, 1.2, 4], ['highshelf', 2400, .7, -11], ['lowpass', 3400, .7]] },
-    chanter: { pan: -.08, f: [['highpass', 260, .7], ['peaking', 1500, 1.4, 3], ['highshelf', 2600, .7, -12], ['lowpass', 3600, .7]] }
-  };
-  const waves = {};
-  function pw(name) {
-    if (!waves[name]) { const H = 40, re = new Float32Array(H + 1), im = new Float32Array(H + 1); for (let k = 1; k <= H; k++) im[k] = HARM[name](k); waves[name] = ctx.createPeriodicWave(re, im); }
-    return waves[name];
-  }
-  function body(name) {
-    if (cur.body[name]) return cur.body[name];
-    const spec = BODY[name]; let head = null, last = null;
-    for (const [type, f, q, g] of spec.f) {
-      const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; if (g != null) b.gain.value = g;
-      if (last) last.connect(b); else head = b; last = b;
-    }
-    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = spec.pan; last.connect(p); last = p; }
-    last.connect(cur.out);
-    return (cur.body[name] = head);
-  }
-  let nb = null;
-  const noise = () => { if (!nb) { nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return nb; };
-  // ein gehaltener Ton: weicher Einsatz, Vibrato (falls gewünscht) erst nach einer Weile, sanftes Ende
-  function tone(name, k, t, dur, g, o = {}) {
-    t = Math.max(t, ctx.currentTime);
-    const f = hz(k), osc = ctx.createOscillator(), env = ctx.createGain(), dest = body(name);
-    osc.setPeriodicWave(pw(name)); osc.frequency.value = f;
-    const att = Math.min(o.att || .03, dur * .5), rel = o.rel || .07, end = t + dur, stopAt = end + rel + .03;
-    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(g, t + att);
-    env.gain.linearRampToValueAtTime(g * (o.sus || .85), end); env.gain.linearRampToValueAtTime(0, end + rel);
-    osc.connect(env); env.connect(dest);
-    const vAt = o.vibAt || .3;
-    if (o.vib && dur > vAt + .1) {
-      const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = rnd(4.8, 5.6);
-      lg.gain.setValueAtTime(0, t + vAt); lg.gain.linearRampToValueAtTime(f * o.vib, Math.min(end, t + vAt + .35));
-      l.connect(lg); lg.connect(osc.frequency); l.start(t); l.stop(stopAt);
-    }
-    osc.start(t); osc.stop(stopAt);
-    if (o.chiff) { // kurzer Anblas-Hauch (Blockflöte)
-      const n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), ng = ctx.createGain();
-      n.buffer = noise(); bp.type = 'bandpass'; bp.frequency.value = Math.min(9000, f * 2.2); bp.Q.value = 2.5;
-      ng.gain.setValueAtTime(g * o.chiff, t); ng.gain.exponentialRampToValueAtTime(.0001, t + .05);
-      n.connect(bp); bp.connect(ng); ng.connect(dest); n.start(t, Math.random() * .5); n.stop(t + .07);
-    }
-  }
+  // gehaltene Instrumente (Blockflöte, Fidel, Sackpfeife) – alle offline berechnet wie die Holzflöte im ersten Stück,
+  // mit weichem Einsatz, leisem Luft- bzw. Bogengeräusch und dunklem Klangkörper, damit nichts sticht
+  const rec = (k, t, d, g, pan = .22) => play(syn.flute(hz(k), Math.max(.15, d - .02), true), t + h() * .5, g, pan);
+  const held = (kind, k, t, d, g, pan) => play(syn.held(kind, hz(k), Math.max(.03, d)), t, g, pan);
 
   // Bordun: leiser, dunkler Dauerton (wie bei Drehleier oder Dudelsack), atmet leicht
   function droneWave(f0, buzz) {
@@ -1479,23 +1539,24 @@ function makeMusic(ctx, out, syn, only) {
     return { BAR, bars: 34, vol: 1, drone: { notes: [[38, 1], [45, .5]], level: .035, lp: 1000 }, bar };
   })();
 
-  // ===== 2) Harfe & Blockflöte (A-äolisch, 3/4) – erst die Harfe allein, dann übernimmt die Blockflöte
+  // ===== 2) Harfe & Blockflöte (E-äolisch, 3/4) – erst die Harfe allein, dann übernimmt die Blockflöte
+  // (eine Quarte tiefer notiert als gedacht: so liegt die Blockflöte in derselben warmen Lage wie die Flöte im ersten Stück)
   const T2 = (() => {
-    const BAR = 1.8, E = BAR / 6;
-    const A = [['E5:2 A4:1 B4:1 C5:2', 'Am'], ['D5:3 C5:1 B4:2', 'G'], ['C5:2 A4:1 C5:1 F5:2', 'F'], ['E5:4 D5:1 C5:1', 'Em'],
-      ['B4:2 C5:1 D5:1 E5:2', 'Am'], ['F5:3 E5:1 D5:2', 'Dm'], ['C5:2 B4:1 G4:1 B4:2', 'G'], ['A4:6', 'Am']].map(([l, c]) => [parse(l), c]);
-    const B = [['A5:3 G5:1 F5:2', 'F'], ['E5:2 G5:2 C5:2', 'C'], ['D5:3 E5:1 D5:1 B4:1', 'G'], ['C5:2 A4:4', 'Am'],
-      ['A4:1 C5:1 F5:2 E5:2', 'F'], ['D5:2 B4:1 D5:1 G5:2', 'G'], ['E5:2 D5:1 C5:1 B4:2', 'Em'], ['A4:4 B4:1 C5:1', 'Am']].map(([l, c]) => [parse(l), c]);
-    const CH = { Am: [45, 52, 57, 60, 64], G: [43, 50, 55, 59, 62], F: [41, 48, 53, 57, 60], Em: [40, 47, 52, 55, 59], Dm: [38, 45, 50, 53, 57], C: [36, 43, 48, 52, 55] };
+    const BAR = 1.8, E = BAR / 6, low = l => parse(l).map(([k, d]) => [k - 5, d]);
+    const A = [['E5:2 A4:1 B4:1 C5:2', 'Em'], ['D5:3 C5:1 B4:2', 'D'], ['C5:2 A4:1 C5:1 F5:2', 'C'], ['E5:4 D5:1 C5:1', 'Bm'],
+      ['B4:2 C5:1 D5:1 E5:2', 'Em'], ['F5:3 E5:1 D5:2', 'Am'], ['C5:2 B4:1 G4:1 B4:2', 'D'], ['A4:6', 'Em']].map(([l, c]) => [low(l), c]);
+    const B = [['A5:3 G5:1 F5:2', 'C'], ['E5:2 G5:2 C5:2', 'G'], ['D5:3 E5:1 D5:1 B4:1', 'D'], ['C5:2 A4:4', 'Em'],
+      ['A4:1 C5:1 F5:2 E5:2', 'C'], ['D5:2 B4:1 D5:1 G5:2', 'D'], ['E5:2 D5:1 C5:1 B4:2', 'Bm'], ['A4:4 B4:1 C5:1', 'Em']].map(([l, c]) => [low(l), c]);
+    const CH = { Em: [40, 47, 52, 55, 59], D: [38, 45, 50, 54, 57], C: [36, 43, 48, 52, 55], Bm: [42, 47, 54, 59, 62], Am: [45, 52, 57, 60, 64], G: [43, 50, 55, 59, 62] };
     function bar(t, i) {
       const part = i >> 3, [line, ch] = (part === 2 ? B : A)[i % 8], c = CH[ch], last = i === 31;
       let pos = 0;
       for (const [k, d] of line) {
         const when = t + pos * E, acc = pos % 2 === 0 ? 1 : .85;
-        if (part === 0) harp(k, when, .3 * acc, .05);
+        if (part === 0) harp(k, when, .28 * acc, .05);
         else {
-          tone('recorder', k, when + h() * .5, d * E - .03, .15 * acc, { att: .04, rel: .09, vib: .003, vibAt: .35, chiff: .3 });
-          if (part === 3) harp(k - 12, when, .12 * acc, -.25);
+          rec(k, when, d * E - .03, .15 * acc);
+          if (part === 3) harp(k - 12, when, .11 * acc, -.25);
         }
         pos += d;
       }
@@ -1504,12 +1565,12 @@ function makeMusic(ctx, out, syn, only) {
       else [0, 1, 2, 3, 4, 2].forEach((j, n) => harp(c[j], t + n * E, n ? .1 : .15));
       if (part >= 2 && !last) drum('dum', t, .2);
     }
-    return { BAR, bars: 32, vol: 1.25, drone: null, bar };
+    return { BAR, bars: 32, vol: 1.23, drone: null, bar };
   })();
 
-  // ===== 3) Fidel-Tanz (G-mixolydisch, 6/8) – Fidel spielt die Melodie, Laute, leiser Bordun und Trommel begleiten
+  // ===== 3) Fidel-Tanz (G-mixolydisch, 6/8) – eine warme, tiefe Fidel spielt die Melodie, Laute, leiser Bordun und Trommel begleiten
   const T3 = (() => {
-    const BAR = 1.08, E = BAR / 6;
+    const BAR = 1.26, E = BAR / 6;
     const A = [['G4:1 B4:1 D5:1 G5:2 F5:1', 'G'], ['E5:1 D5:1 C5:1 A4:3', 'F'], ['B4:2 D5:1 G4:2 B4:1', 'G'], ['C5:3 E5:3', 'C'],
       ['D5:1 E5:1 F5:1 G5:2 D5:1', 'G'], ['C5:2 A4:1 F5:2 E5:1', 'F'], ['A4:1 C5:1 F5:1 E5:2 C5:1', 'F'], ['D5:3 G4:3', 'G']].map(([l, c]) => [parse(l), c]);
     const B = [['E5:2 G5:1 E5:2 C5:1', 'C'], ['D5:2 B4:1 G4:3', 'G'], ['A4:1 C5:1 F5:1 A5:2 G5:1', 'F'], ['F5:1 E5:1 D5:1 B4:3', 'G'],
@@ -1520,50 +1581,48 @@ function makeMusic(ctx, out, syn, only) {
       const part = i >> 3, secB = part >= 2, [line, ch] = (secB ? B : A)[i % 8], end = i % 8 === 7;
       let pos = 0;
       for (const [k, d] of line) {
-        const when = t + pos * E, acc = pos % 3 === 0 ? 1 : .8, len = d * E * (d > 1 ? .94 : .86);
-        if (part === 3) { // zum Schluss: Fidel eine Oktave tiefer, Blockflöte oben drüber
-          tone('fiddle', k - 12, when, len, .1 * acc, { att: .03, rel: .06, vib: .004, vibAt: .28 });
-          tone('recorder', k, when, len, .1 * acc, { att: .035, rel: .07, vib: .003, vibAt: .3, chiff: .25 });
-        } else tone('fiddle', k, when + h() * .4, len, .12 * acc, { att: .025, rel: .06, vib: .004, vibAt: .28 });
+        const when = t + pos * E, acc = pos % 3 === 0 ? 1 : .82, len = d * E * (d > 1 ? .96 : .9);
+        held('fiddle', k - 12, when + h() * .4, len, .2 * acc, -.15); // eine Oktave tiefer: warm wie eine mittelalterliche Fidel
+        if (part === 3) rec(k, when, len, .09 * acc); // zum Schluss spielt die Blockflöte oben mit
         pos += d;
       }
       const [r, f] = BASS[ch];
-      if (part === 1) [0, 1, 2, 3, 2, 1].forEach((j, n) => lute(ARP[ch][j], t + n * E, n ? .11 : .15, .2, .2));
-      else { bass(r, t, .22); bass(f, t + 3 * E, .16); }
-      drum('dum', t, .42); drum('dum', t + 3 * E, .26);
-      if (end) { drum('tek', t + 4 * E, .15); drum('tek', t + 5 * E, .2); }
-      else { drum('tek', t + 2 * E, .16); drum('tek', t + 5 * E, .18); if (part >= 2) drum('tek', t + 4 * E, .08); }
+      if (part === 1) [0, 1, 2, 3, 2, 1].forEach((j, n) => lute(ARP[ch][j], t + n * E, n ? .1 : .14, .2, .2));
+      else { bass(r, t, .2); bass(f, t + 3 * E, .14); }
+      drum('dum', t, .36); drum('dum', t + 3 * E, .22);
+      if (end) { drum('tek', t + 4 * E, .12); drum('tek', t + 5 * E, .15); }
+      else { drum('tek', t + 2 * E, .12); drum('tek', t + 5 * E, .13); }
     }
-    return { BAR, bars: 32, vol: 1, drone: { notes: [[43, 1], [50, .45]], level: .022, lp: 900 }, bar };
+    return { BAR, bars: 32, vol: 1.12, drone: { notes: [[43, 1], [50, .45]], level: .02, lp: 800 }, bar };
   })();
 
-  // ===== 4) Dudelsack & Rauschpfeifen (D-mixolydisch, 4/4) – erst der Dudelsack mit Verzierungen, dann zwei Rauschpfeifen
+  // ===== 4) Sackpfeife & Laute (D-mixolydisch, ruhiger 4/4-Takt) – eine sanfte, tiefe Sackpfeife mit Bordun, zwischendurch übernimmt die Laute
   const T4 = (() => {
-    const BAR = 2.0, E = BAR / 8;
+    const BAR = 2.2, E = BAR / 8;
     const A = [['D5:2 F#5:2 A5:2 F#5:1 E5:1', 'D'], ['E5:2 C5:2 G5:2 E5:2', 'C'], ['F#5:2 A5:1 G5:1 F#5:2 D5:2', 'D'], ['G5:2 E5:1 D5:1 B4:4', 'G'],
       ['D5:1 E5:1 F#5:2 A5:3 G5:1', 'D'], ['E5:2 G5:2 C5:4', 'C'], ['B4:2 D5:2 G5:2 E5:2', 'G'], ['F#5:2 E5:2 D5:4', 'D']].map(([l, c]) => [parse(l), c]);
     const B = [['G5:3 A5:1 G5:2 D5:2', 'G'], ['F#5:2 E5:2 D5:4', 'D'], ['E5:2 G5:2 E5:2 C5:2', 'C'], ['D5:2 E5:2 F#5:4', 'D'],
       ['G5:2 B4:2 D5:2 G5:2', 'G'], ['E5:3 D5:1 C5:2 E5:2', 'C'], ['C5:2 E5:2 A5:2 G5:2', 'Am'], ['F#5:3 E5:1 D5:4', 'D']].map(([l, c]) => [parse(l), c]);
-    const GRACE = 81; // hohe Verzierungsnote (A5), typisch für den Dudelsack
+    const CH = { D: [38, 45, 50, 54, 57], C: [36, 43, 48, 52, 55], G: [43, 50, 55, 59, 62], Am: [45, 52, 57, 60, 64] };
+    const GRACE = 69; // kleine Verzierungsnote (A4) vor den betonten Tönen, typisch für die Sackpfeife – hier leise
     function bar(t, i) {
-      const part = i >> 3, [line] = (part % 2 ? B : A)[i % 8], end = i % 8 === 7;
+      const part = i >> 3, [line, ch] = (part % 2 ? B : A)[i % 8], c = CH[ch], end = i % 8 === 7, last = i === 31;
       let pos = 0;
-      for (const [k, d] of line) {
-        const when = t + pos * E, acc = pos % 4 === 0 ? 1 : pos % 2 === 0 ? .9 : .82;
-        if (part < 2) { // Dudelsack: Töne gehen ohne Pause ineinander über, auf den Schlägen eine kurze Verzierung
-          if (pos % 4 === 0 && d >= 2 && k !== GRACE) tone('chanter', k === 83 ? 86 : GRACE, when - .045, .045, .07, { att: .006, rel: .015, sus: 1 });
-          tone('chanter', k, when, d * E + .015, .085 * acc, { att: .012, rel: .03, sus: .95 });
-        } else { // Rauschpfeifen: gestoßen, die zweite eine Oktave tiefer
-          tone('shawm', k, when, d * E - .04, .09 * acc, { att: .03, rel: .06, vib: .0025, vibAt: .4 });
-          tone('shawm', k - 12, when, d * E - .04, .06 * acc, { att: .035, rel: .06 });
+      for (const [k0, d] of line) {
+        const k = k0 - 12, when = t + pos * E, acc = pos % 4 === 0 ? 1 : pos % 2 === 0 ? .92 : .85;
+        if (part === 2) lute(k, when, .28 * acc); // Zwischenteil: die Laute spielt die Melodie, die Sackpfeife ruht
+        else {
+          if (pos % 4 === 0 && d >= 2 && k !== GRACE) held('pipe', k > GRACE ? k + 3 : GRACE, when - .04, .035, .04, -.05);
+          held('pipe', k, when, d * E + .03, .16 * acc, -.05); // Töne gehen ohne Pause ineinander über
         }
         pos += d;
       }
-      const full = part >= 2;
-      drum('dum', t, .42); drum('tek', t + 2 * E, .17); drum('dum', t + 4 * E, .3); drum('tek', t + 6 * E, .17);
-      if (end) { drum('tek', t + 7 * E, .14); drum('tek', t + 7.5 * E, .11); } else if (full) { drum('tek', t + 3 * E, .08); drum('tek', t + 7 * E, .11); }
+      if (part === 1 || part === 3) [1, 2, 3, 4].forEach((j, n) => { lute(c[j], t + n * .03, .09 - n * .01, .2, .22); if (!last) lute(c[j], t + 4 * E + n * .03, .07 - n * .008, .2, .22); });
+      if (part >= 2) { bass(c[0], t, .2); if (!last) bass(c[1], t + 4 * E, .14); }
+      drum('dum', t, .34); drum('tek', t + 2 * E, .11); drum('dum', t + 4 * E, .22); drum('tek', t + 6 * E, .11);
+      if (end && !last) drum('tek', t + 7 * E, .09);
     }
-    return { BAR, bars: 32, vol: 1.45, drone: { notes: [[50, 1], [57, .55]], level: .02, lp: 900, buzz: true }, bar };
+    return { BAR, bars: 32, vol: 1.4, drone: { notes: [[38, 1], [50, .35]], level: .02, lp: 700 }, bar };
   })();
 
   const TRACKS = [T1, T2, T3, T4];
@@ -1575,7 +1634,7 @@ function makeMusic(ctx, out, syn, only) {
   }
   let next = 0, idx = 0, D = null;
   function begin(t) {
-    cur = pick(); idx = 0; cur.body = {};
+    cur = pick(); idx = 0;
     cur.out = ctx.createGain(); cur.out.gain.value = cur.vol; cur.out.connect(out);
     D = cur.drone ? droneOn(t, cur.drone) : null;
   }
@@ -1709,6 +1768,7 @@ function sfxCheck() {
 
 /* ================= Anzeige ================= */
 let drawnRoll = -1, drawnKey = '';
+let say = null, sayK = ''; const SAY_MS = 7500; // Sakra-Sprechblase: wer, was, ab wann
 function render() {
   const inGame = N && N.players.some(p => p.id === myId);
   const view = !net || !N ? 'home' : N.phase === 'lobby' ? (inGame ? 'lobby' : 'home') : 'game';
@@ -1749,8 +1809,8 @@ function lvlPick(p) {
     Object.entries(LEVELS).map(([k, v]) => `<option value="${k}"${p.bot === k ? ' selected' : ''}>${v}</option>`).join('') + '</select>';
 }
 function lobbyRow(p, host) {
-  return `<li><span class="nm">${p.id === N.host ? CROWN : ''}${esc(pname(p))}${youTag(p)}</span>${p.bot ? '' : netSlot(p.id)}<span class="sp"></span>` +
-    winBadge(p) + (p.id === N.host ? '<span class="badge">Gastgeber</span>' : '') + (!p.bot && !p.on ? '<span class="badge off">offline</span>' : '') +
+  return `<li><span class="nm${p.bot ? ' bot' : ''}">${p.id === N.host ? CROWN : ''}${esc(pname(p))}${youTag(p)}</span>${p.bot ? '' : netSlot(p.id)}<span class="sp"></span>` +
+    winBadge(p) + (!p.bot && !p.on ? '<span class="badge off">offline</span>' : '') + // den Gastgeber zeigt die Krone
     (p.auto ? '<span class="badge bot fill" title="Füllt das Team auf, damit alle Teams gleich groß sind">springt ein</span>' : '') +
     (p.bot ? (host ? lvlPick(p) : `<span class="badge bot">${LEVELS[p.bot]}</span>`) : '') +
     (host && p.id !== myId && !p.auto ? kickIcon(p) : '') + '</li>';
@@ -1778,7 +1838,8 @@ function renderLobby() {
     }
   }
   const box = $('l-players');
-  if (box.dataset.h !== lh && !(document.activeElement && document.activeElement.matches && document.activeElement.matches('#l-players select'))) { box.innerHTML = lh; box.dataset.h = lh; }
+  // nicht neu aufbauen, solange jemand eine Bot-Stufe auswählt (bei aufgeklappter Liste liegt der Fokus auf einer Option darin)
+  if (box.dataset.h !== lh && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#l-players select'))) { box.innerHTML = lh; box.dataset.h = lh; }
   const alone = N.players.length < 2;
   $('l-msg').textContent = msg || N.log || (alone ? (host ? 'Warte auf Mitspieler – schick ihnen den Link oder füge Bots hinzu.' : 'Warte auf Mitspieler.') : (host ? '' : 'Warte, bis der Gastgeber startet.'));
   $('l-start').classList.toggle('hidden', !host);
@@ -1789,17 +1850,19 @@ function renderLobby() {
   // Einstellungen
   document.querySelectorAll('#s-mode [data-mode]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.mode === s.mode)); b.disabled = !host; });
   $('f-max').classList.toggle('hidden', team);
-  $('f-team').classList.toggle('hidden', !team);
+  for (const id of ['f-teams', 'f-per', 'f-team-note']) $(id).classList.toggle('hidden', !team);
   const mx = $('s-max');
   const opts = []; for (let k = 2; k <= 16; k++) opts.push(`<option value="${k}" ${k < used ? 'disabled' : ''}>${k} Plätze</option>`);
   const oh = opts.join(''); if (mx.dataset.h !== oh) { mx.innerHTML = oh; mx.dataset.h = oh; }
+  // Team-Modus: 3.000 bis 20.000; normaler Modus: 1.500 bis 10.000
+  [...$('s-target').options].forEach(o => { const off = team ? +o.value < TEAM_MIN : +o.value > SOLO_MAX; o.disabled = off; o.hidden = off; });
   mx.value = String(s.max); $('s-target').value = String(s.target); $('s-joker').value = String(s.joker);
   [...$('s-teams').options].forEach(o => { const t = +o.value; o.disabled = t * Math.floor(16 / t) < used; });
   $('s-teams').value = String(s.teams);
   const per = $('s-per');
   per.min = String(Math.max(1, Math.ceil(used / s.teams))); per.max = String(Math.floor(16 / s.teams));
   if (document.activeElement !== per) per.value = String(s.per);
-  $('s-per-v').textContent = per.value;
+  $('s-per-v').textContent = per.value; paintRange(per);
   for (const id of ['s-max', 's-target', 's-joker', 's-teams', 's-per']) $(id).disabled = !host;
 }
 
@@ -1843,13 +1906,17 @@ function renderGame() {
   } else if (!over && N.sub === 'start') info = mine ? 'Dein Zug – wirf die Würfel!' : `${pname(cp)} greift zum Würfelbecher …`;
   $('g-sel').textContent = info; $('g-sel').classList.toggle('bad', bad);
 
-  // Pech: „Sakra!“ und ein Fluch – erscheint, wenn der letzte Würfel liegt, und nur einmal pro Wurf
-  const bKey = !over && N.sub === 'farkle' ? 'f' + N.rollId : '', ban = $('g-banner');
+  // Pech: „Pech gehabt!“ auf dem Tisch – erscheint, wenn der letzte Würfel liegt, und nur einmal pro Wurf
+  const bKey = !over && N.sub === 'farkle' ? 'f' + N.rollId : '', ban = $('g-banner'), land = 0.95 + 0.07 * Math.max(0, N.dice.length - 1);
   if (ban.dataset.k !== bKey) {
     ban.dataset.k = bKey;
-    ban.innerHTML = bKey ? `<div class="banner bad" style="animation-delay:${(0.95 + 0.07 * (N.dice.length - 1)).toFixed(2)}s">Sakra! ${esc(CURSES[N.curse] || CURSES[0])}` +
+    ban.innerHTML = bKey ? `<div class="banner bad" style="animation-delay:${land.toFixed(2)}s">Pech gehabt!` +
       `<small>${mine ? 'Keine Punkte' : esc(pname(cp)) + ' bekommt keine Punkte'}${N.turnPts ? ` – ${N.turnPts} sind weg` : ''}</small></div>` : '';
   }
+  // … und der Pechvogel flucht in einer Sprechblase an seinem Namen („Sakra!“ und ein Satz); die bleibt eine Weile stehen,
+  // auch wenn schon der Nächste dran ist
+  if (bKey && sayK !== N.sid + ':' + bKey) { sayK = N.sid + ':' + bKey; say = { id: cp.id, text: CURSES[N.curse] || CURSES[0], t0: Date.now() + land * 1000 }; }
+  if (say && Date.now() > say.t0 + SAY_MS) say = null;
   $('g-controls').classList.toggle('hidden', !mine || over || N.sub === 'farkle');
   const left = N.dice.length - picked.length;
   $('g-roll').textContent = N.sub === 'start' ? 'Würfeln' : `Weiterwürfeln (${left === 0 ? 6 : left} Würfel)`;
@@ -1865,8 +1932,9 @@ function renderGame() {
   // Punktestand (im Team-Modus nach Teams, mit den Punkten jedes Mitglieds darunter)
   const host = isHost(), tgt = N.settings.target, fmt = v => (v | 0).toLocaleString('de-DE');
   const kickBtn = p => host && p.id !== myId && !(team && p.bot) ? kickIcon(p) : '';
-  const who = p => `<span class="nm">${p.id === N.host ? CROWN : ''}${esc(pname(p))}${youTag(p)}</span>${p.bot ? '' : netSlot(p.id)}<span class="sp"></span>` +
-    winBadge(p) + (!p.bot && !p.on ? '<span class="badge off">offline</span>' : '') + kickBtn(p);
+  const who = p => `<span class="nm${p.bot ? ' bot' : ''}">${p.id === N.host ? CROWN : ''}${esc(pname(p))}${youTag(p)}</span>${p.bot ? '' : netSlot(p.id)}<span class="sp"></span>` +
+    winBadge(p) + (!p.bot && !p.on ? '<span class="badge off">offline</span>' : '') + kickBtn(p) +
+    (say && say.id === p.id ? `<span class="say" data-t0="${say.t0}" role="status"><b>Sakra!</b>${esc(say.text)}</span>` : '');
   let bh = '';
   if (!team) bh = N.players.map((p, i) => `<li class="${i === N.cur && !over ? 'cur' : ''}"><div class="top">${who(p)}` +
     `<span class="pts">${fmt(p.score)}</span></div><div class="bar"><span style="width:${Math.min(100, p.score / tgt * 100)}%"></span></div></li>`).join('');
@@ -1877,7 +1945,11 @@ function renderGame() {
       `<div class="bar"><span style="width:${Math.min(100, pts / tgt * 100)}%"></span></div><div class="mem">` +
       mem.map(([p, i]) => `<div class="m${i === N.cur && !over ? ' cur' : ''}">${who(p)}<span class="mp">${fmt(p.score)}</span></div>`).join('') + '</div></li>';
   }
-  if ($('g-board').dataset.h !== bh) { $('g-board').innerHTML = bh; $('g-board').dataset.h = bh; }
+  if ($('g-board').dataset.h !== bh) {
+    $('g-board').innerHTML = bh; $('g-board').dataset.h = bh;
+    // neu gebaute Sprechblase: dort weitermachen, wo ihre Animation gerade wäre (kein erneutes Aufploppen)
+    const sb = $('g-board').querySelector('.say'); if (sb) sb.style.animationDelay = ((+sb.dataset.t0 - Date.now()) / 1000).toFixed(2) + 's';
+  }
   $('g-msg').textContent = msg;
 
   // Siegerbereich
@@ -1995,7 +2067,11 @@ function paintSnd() {
 $('snd').addEventListener('click', () => { SFX.set(!SFX.on); paintSnd(); if (SFX.on) SFX.play('pick'); });
 $('mus').addEventListener('click', () => { SFX.setMusic(!SFX.music); paintSnd(); });
 // Lautstärke-Regler; wer den Regler hochzieht, schaltet den Ton damit auch wieder ein
+// gefüllten Teil der Regler einfärben (Chrome/Opera/Safari kennen dafür kein eigenes CSS)
+function paintRange(el) { const lo = +el.min || 0, hi = el.max === '' ? 100 : +el.max; el.style.setProperty('--p', (hi > lo ? (el.value - lo) / (hi - lo) * 100 : 0) + '%'); }
+document.addEventListener('input', e => { if (e.target.type === 'range') paintRange(e.target); });
 $('mus-vol').value = String(SFX.musVol); $('snd-vol').value = String(SFX.sfxVol);
+paintRange($('mus-vol')); paintRange($('snd-vol'));
 $('mus-vol').addEventListener('input', e => { SFX.setVol('music', e.target.value); if (+e.target.value > 0 && !SFX.music) SFX.setMusic(true); paintSnd(); });
 $('snd-vol').addEventListener('input', e => { SFX.setVol('sfx', e.target.value); if (+e.target.value > 0 && !SFX.on) SFX.set(true); paintSnd(); });
 $('snd-vol').addEventListener('change', () => SFX.play('pick')); // Probeton in der neuen Lautstärke
