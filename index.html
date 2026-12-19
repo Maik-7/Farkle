@@ -21,7 +21,8 @@ html{font-size:16px}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:1.0625rem/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip;
-  background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 2px,transparent 2px 90px),radial-gradient(ellipse at 50% -10%,rgba(226,173,75,.22),transparent 60%)}
+  background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 2px,transparent 2px 90px),radial-gradient(ellipse at 50% -10%,rgba(226,173,75,.22),transparent 60%);
+  background-repeat:repeat,no-repeat} /* der warme Schein oben nur einmal, nicht nach jeder Bildschirmhöhe erneut */
 main{max-width:70rem;margin:0 auto;padding:1.25rem max(1rem,4vw) 2.5rem}
 @media (min-width:600px) and (max-aspect-ratio:1/1){main{max-width:46rem}}
 @media (min-width:821px) and (min-aspect-ratio:1/1){main{max-width:58rem;padding:1.25rem max(1rem,2.5vw) 2.5rem}}
@@ -475,19 +476,29 @@ function pub(topic, obj, retain) {
 }
 function noLib() { if (window.mqtt) return false; setMsg('Der Online-Dienst konnte nicht geladen werden. Prüfe dein Internet und lade die Seite neu.'); return true; }
 
+// Alten Kanal mit einem Hinweis schließen (aufgelöst oder umgezogen). Der Hinweis bleibt 10 Minuten stehen,
+// damit ihn auch Mitspieler bekommen, die gerade kurz offline sind – danach wird er gelöscht.
+function retire(clients, T, notice) {
+  const say = c => { try { c.publish(T + '/state', notice, { qos: 1, retain: true }); c.publish(T + '/alive', '', { qos: 1, retain: true }); } catch (e) {} };
+  for (const c of clients) { if (c.connected) say(c); c.on('connect', () => say(c)); }
+  setTimeout(() => {
+    for (const c of clients) { try { if (c.connected) c.publish(T + '/state', '', { qos: 1, retain: true }); c.end(false); } catch (e) {} }
+  }, 600000);
+}
+
 function leave(text) {
   if (net) {
     const n = net; net = null;
     clearInterval(n.tick); clearInterval(n.ping); clearInterval(n.netTick); clearTimeout(n.fail); clearTimeout(n.next);
     const T = ROOT + n.code;
-    for (const c of n.clients) {
-      try {
-        if (c.connected) {
-          if (n.role === 'host') { c.publish(T + '/state', '', { qos: 1, retain: true }); c.publish(T + '/alive', '', { qos: 1, retain: true }); }
-          else c.publish(T + '/p', JSON.stringify({ t: 'bye', id: myId, aid: rid() }), { qos: 1 });
-        }
-        c.end(false);
-      } catch (e) {}
+    if (n.role === 'host') { // Geht der Gastgeber, wird die Lobby für alle aufgelöst
+      if (n.up) retire(n.clients, T, JSON.stringify({ closed: true, sid: N && N.sid }));
+      else for (const c of n.clients) { try { c.end(true); } catch (e) {} } // war nie online: niemand muss Bescheid bekommen
+      if (text == null) text = 'Du hast die Lobby aufgelöst.';
+    } else {
+      for (const c of n.clients) {
+        try { if (c.connected) c.publish(T + '/p', JSON.stringify({ t: 'bye', id: myId, aid: rid() }), { qos: 1 }); c.end(false); } catch (e) {}
+      }
     }
   }
   N = null; pings = {};
@@ -709,14 +720,7 @@ function kickPlayer(id) {
   const to = {}; for (const q of keep.players) if (q.id !== myId) to[q.id] = nc;
   net = null;
   clearInterval(old.tick); clearInterval(old.netTick); clearTimeout(old.fail); clearTimeout(old.next);
-  const notice = JSON.stringify({ moved: to, sid: keep.sid });
-  for (const c of old.clients) {
-    try { if (c.connected) { c.publish(oldT + '/state', notice, { qos: 1, retain: true }); c.publish(oldT + '/alive', '', { qos: 1, retain: true }); } } catch (e) {}
-  }
-  // Der Umzugshinweis bleibt 10 Minuten stehen (für Mitspieler, die gerade kurz offline sind), dann wird er gelöscht
-  setTimeout(() => {
-    for (const c of old.clients) { try { if (c.connected) c.publish(oldT + '/state', '', { qos: 1, retain: true }); c.end(false); } catch (e) {} }
-  }, 600000);
+  retire(old.clients, oldT, JSON.stringify({ moved: to, sid: keep.sid }));
   hostLobby(nc, keep);
 }
 
@@ -740,6 +744,11 @@ function joinLobby(code, carry) {
         else if (/nicht mehr/.test(msg)) { msg = ''; hello(); }
         render();
       } else if (t === T + '/state') {
+        if (m && m.closed) { // Der Gastgeber ist gegangen: Lobby aufgelöst, zurück zur Startseite
+          SFX.play('leave');
+          leave(me.got || carry ? 'Der Gastgeber hat die Lobby aufgelöst.' : 'Diese Lobby wurde aufgelöst. Lass dir vom Gastgeber einen neuen Link schicken.');
+          return;
+        }
         if (m && m.moved && typeof m.moved === 'object') { // Lobby ist nach einem Rauswurf umgezogen
           const to = m.moved[myId];
           if (typeof to === 'string' && /^[a-z0-9]{6}$/.test(to)) { joinLobby(to, N); return; }
@@ -1343,8 +1352,13 @@ $('l-copy').addEventListener('click', async () => {
 });
 $('l-link').addEventListener('focus', e => e.target.select());
 $('l-start').addEventListener('click', () => { if (isHost()) startGame(); });
-$('l-leave').addEventListener('click', () => leave());
-$('g-leave').addEventListener('click', () => leave());
+// Gäste gehen sofort; der Gastgeber wird vorher gefragt, weil dann die Lobby für alle aufgelöst wird
+const leaveBtn = () => {
+  if (!isHost() || !N || N.players.length < 2) { leave(); return; }
+  ask('Lobby auflösen?', 'Wenn du gehst, wird die Lobby für alle aufgelöst. Alle Mitspieler landen wieder auf der Startseite.', 'Auflösen', () => leave());
+};
+$('l-leave').addEventListener('click', leaveBtn);
+$('g-leave').addEventListener('click', leaveBtn);
 $('s-max').addEventListener('change', e => hostSet('max', Math.max(N.players.length, +e.target.value)));
 $('s-target').addEventListener('change', e => hostSet('target', +e.target.value));
 $('s-joker').addEventListener('change', e => hostSet('joker', Math.min(3, Math.max(0, +e.target.value | 0))));
@@ -1356,22 +1370,25 @@ document.addEventListener('click', e => {
   if (e.target.id === 'o-again' && isHost()) startGame();
   if (e.target.id === 'o-lobby' && isHost()) { N.phase = 'lobby'; N.log = ''; for (const p of N.players) p.score = 0; push(); }
 });
-// Bestätigungsfenster fürs Entfernen
-let kickId = null;
-function askKick(id) {
-  const p = N && N.players.find(q => q.id === id);
-  if (!p) return;
-  kickId = id;
-  $('c-title').textContent = `${p.name} entfernen?`;
-  $('c-text').textContent = `${p.name} fliegt aus dem Spiel. Die Lobby bekommt dafür einen neuen Code – alle anderen werden automatisch mitgenommen, nur ${p.name} kommt mit dem alten Code nicht mehr rein. Überlegst du es dir anders, schick ${p.name} einfach den neuen Link.`;
+// Bestätigungsfenster (Spieler entfernen, Lobby auflösen); vorausgewählt ist immer „Abbrechen“
+let onYes = null;
+function ask(title, text, yes, fn) {
+  onYes = fn;
+  $('c-title').textContent = title; $('c-text').textContent = text; $('c-yes').textContent = yes;
   $('confirm').classList.remove('hidden');
   $('c-no').focus();
 }
-function closeKick() { kickId = null; $('confirm').classList.add('hidden'); }
-$('c-no').addEventListener('click', closeKick);
-$('c-yes').addEventListener('click', () => { const id = kickId; closeKick(); if (id) kickPlayer(id); });
-$('confirm').addEventListener('click', e => { if (e.target.id === 'confirm') closeKick(); });
-addEventListener('keydown', e => { if (e.key === 'Escape' && kickId) closeKick(); });
+function askKick(id) {
+  const p = N && N.players.find(q => q.id === id);
+  if (!p) return;
+  ask(`${p.name} entfernen?`, `${p.name} fliegt aus dem Spiel. Die Lobby bekommt dafür einen neuen Code – alle anderen werden automatisch mitgenommen, nur ${p.name} kommt mit dem alten Code nicht mehr rein. Überlegst du es dir anders, schick ${p.name} einfach den neuen Link.`,
+    'Entfernen', () => kickPlayer(id));
+}
+function closeAsk() { onYes = null; $('confirm').classList.add('hidden'); }
+$('c-no').addEventListener('click', closeAsk);
+$('c-yes').addEventListener('click', () => { const fn = onYes; closeAsk(); if (fn) fn(); });
+$('confirm').addEventListener('click', e => { if (e.target.id === 'confirm') closeAsk(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && onYes) closeAsk(); });
 
 // Zwei Knöpfe: Musik an/aus und Soundeffekte an/aus (jedes Gerät merkt sich beides einzeln)
 const SND_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
