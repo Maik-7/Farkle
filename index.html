@@ -165,6 +165,7 @@ summary{cursor:pointer;font-weight:700;min-height:2.75rem;display:flex;align-ite
     <h1>Farkle</h1>
     <div class="hright">
       <p class="tag">2 bis 16 Spieler</p>
+      <button class="snd" id="mus" type="button" aria-pressed="true" aria-label="Musik"></button>
       <button class="snd" id="snd" type="button" aria-pressed="true" aria-label="Soundeffekte"></button>
     </div>
   </header>
@@ -817,73 +818,298 @@ function fromHash() {
   else joinLobby(m[1]);
 }
 
-/* ================= Soundeffekte ================= */
-// Alle Geräusche werden live im Browser erzeugt (Web Audio) – keine Musik, keine Audiodateien.
-const SFX = (() => {
-  const AC = window.AudioContext || window.webkitAudioContext;
-  let ctx = null, out = null, noise = null;
-  let on = store.get('wt-sound', true);
-  const r = (a, b) => a + Math.random() * (b - a);
-  function ready() {
-    if (!on || !AC) return false;
-    if (!ctx) {
-      try { ctx = new AC(); } catch (e) { return false; }
-      const comp = ctx.createDynamicsCompressor(), vol = ctx.createGain();
-      vol.gain.value = 0.6; comp.connect(vol); vol.connect(ctx.destination); out = comp;
-      noise = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate);
-      const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+/* ================= Klang: Soundeffekte und Musik ================= */
+// Alles entsteht live im Browser – keine Audiodateien. Holz, Würfel, Münzen und Glocke schwingen in ihren
+// Eigenfrequenzen (Modalsynthese), die Laute ist eine gezupfte Doppelsaite (Karplus-Strong).
+function makeSynth(sr) {
+  const rnd = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2;
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+
+  // gedämpfte Eigenschwingungen: [[Frequenz, Stärke, Abklingzeit in s], …]
+  function modal(modes, dur) {
+    for (const m of modes) dur = Math.max(dur, m[2] * 4.6); // immer ganz ausklingen lassen, nie abschneiden
+    const len = Math.ceil(dur * sr), out = new Float32Array(len);
+    for (const [f, a, tau] of modes) {
+      if (!(f > 20 && f < sr * 0.45)) continue;
+      const w = TAU * f / sr, cw = Math.cos(w), sw = Math.sin(w), k = Math.exp(-1 / (tau * sr));
+      const nmax = Math.min(len, Math.ceil(tau * sr * 7));
+      let re = 1, im = 0, amp = a;
+      for (let n = 0; n < nmax; n++) { out[n] += amp * im; const nr = re * cw - im * sw; im = re * sw + im * cw; re = nr; amp *= k; }
     }
-    if (ctx.state !== 'running') { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
-    return true;
+    const fl = Math.min(len, Math.ceil(0.01 * sr)); for (let i = 0; i < fl; i++) out[len - 1 - i] *= i / fl;
+    return out;
   }
-  // kurzes gefiltertes Rauschen: Klacken von Holz und Würfeln
-  function hit(t, f, q, dur, gain) {
-    const s = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
-    s.buffer = noise; s.playbackRate.value = r(0.85, 1.15);
-    bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(bp); bp.connect(g); g.connect(out); s.start(t, Math.random() * 0.3); s.stop(t + dur + 0.02);
+  // Filter (Biquad), rechnet direkt im Array
+  function biquad(x, type, f, q = 0.707, db = 0) {
+    const w = TAU * Math.min(f, sr * 0.45) / sr, cs = Math.cos(w), sn = Math.sin(w), al = sn / (2 * q), A = Math.pow(10, db / 40);
+    let b0, b1, b2, a0, a1, a2;
+    if (type === 'lp') { b0 = (1 - cs) / 2; b1 = 1 - cs; b2 = b0; a0 = 1 + al; a1 = -2 * cs; a2 = 1 - al; }
+    else if (type === 'hp') { b0 = (1 + cs) / 2; b1 = -(1 + cs); b2 = b0; a0 = 1 + al; a1 = -2 * cs; a2 = 1 - al; }
+    else if (type === 'bp') { b0 = al; b1 = 0; b2 = -al; a0 = 1 + al; a1 = -2 * cs; a2 = 1 - al; }
+    else if (type === 'peak') { b0 = 1 + al * A; b1 = -2 * cs; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cs; a2 = 1 - al / A; }
+    else { const s = 2 * Math.sqrt(A) * al; b0 = A * ((A + 1) + (A - 1) * cs + s); b1 = -2 * A * ((A - 1) + (A + 1) * cs); b2 = A * ((A + 1) + (A - 1) * cs - s); a0 = (A + 1) - (A - 1) * cs + s; a1 = 2 * ((A - 1) - (A + 1) * cs); a2 = (A + 1) - (A - 1) * cs - s; }
+    b0 /= a0; b1 /= a0; b2 /= a0; a1 /= a0; a2 /= a0;
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < x.length; i++) { const x0 = x[i], y0 = b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x0; y2 = y1; y1 = y0; x[i] = y0; }
+    return x;
   }
-  // ein Ton mit schnellem Anschlag und Ausklang, optional gleitend zu f2
-  function tone(t, f, dur, gain, type = 'sine', f2 = 0) {
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02);
+  // kurzes Knacken im Moment der Berührung
+  function click(x, amt, f, ms) {
+    const len = Math.min(x.length, Math.ceil(ms / 1000 * sr * 5)), tau = ms / 1000 * sr / 2.5, b = new Float32Array(len);
+    for (let i = 0; i < len; i++) b[i] = (Math.random() * 2 - 1) * Math.exp(-i / tau);
+    biquad(b, 'bp', f, 0.8);
+    for (let i = 0; i < len; i++) x[i] += b[i] * amt * 3;
+    return x;
   }
-  const clack = (t, g) => { hit(t, r(1800, 3200), r(4, 8), r(0.04, 0.07), 0.5 * g); tone(t, r(480, 850), 0.05, 0.16 * g, 'triangle'); };
-  const S = {
-    // Würfel klappern im Wurf und landen passend zur Animation auf dem Tisch (Aufprall, Abpraller, Liegenbleiben)
-    roll(n) {
-      const t = ctx.currentTime;
-      for (let k = 0; k < 7; k++) hit(t + k * r(0.035, 0.055), r(2500, 4000), 3, 0.03, 0.15);
-      // Aufprall bei 50 % der Flugzeit (1,1 s), Abpraller landet bei 80 % – je Würfel 70 ms versetzt
-      for (let i = 0; i < n; i++) { const t0 = t + 0.55 + i * 0.07 + r(-0.01, 0.01); clack(t0, 1); clack(t0 + r(0.31, 0.35), 0.45); clack(t0 + r(0.4, 0.46), 0.15); }
+  function norm(x, p = 1) { let m = 0; for (let i = 0; i < x.length; i++) { const a = Math.abs(x[i]); if (a > m) m = a; } if (m) for (let i = 0; i < x.length; i++) x[i] *= p / m; return x; }
+
+  // ---- Einzelgeräusche (je mehrere leicht verschiedene Varianten, damit nichts mechanisch klingt)
+  const V = {
+    // Würfel schlägt hart auf die Holzplatte: tiefer Plattenklang + helles Würfel-Klacken
+    hard: () => norm(biquad(click(modal([[rnd(95, 135), .4, .05], [rnd(220, 290), .34, .036], [rnd(470, 600), .3, .024], [rnd(880, 1080), .2, .015], [rnd(1450, 1750), .13, .01],
+      [rnd(2700, 3300), .2, .006], [rnd(4600, 5500), .12, .004], [rnd(7000, 8200), .06, .0028]], .22), .7, rnd(2600, 3800), 1.4), 'lp', 8500)),
+    // leiser Aufsetzer / Kippeln über die Kante: weicher, weniger Höhen
+    soft: () => norm(biquad(click(modal([[rnd(95, 135), .4, .045], [rnd(220, 290), .36, .032], [rnd(470, 600), .28, .022], [rnd(880, 1080), .14, .014], [rnd(1450, 1750), .07, .009], [rnd(2700, 3300), .05, .005]], .17), .22, rnd(1500, 2400), 2), 'lp', 4200)),
+    // zwei Würfel stoßen aneinander
+    tick: () => norm(click(modal([[rnd(2300, 3200), .5, .006], [rnd(4600, 6000), .32, .004], [rnd(7300, 9300), .18, .0025]], .05), .6, rnd(4500, 6500), 1)),
+    // Würfel klappern in der hohlen Hand
+    cup: () => norm(biquad(click(modal([[rnd(170, 250), .45, .016], [rnd(1900, 2700), .22, .005]], .06), .3, 1700, 2), 'lp', 2400)),
+    // Würfel rutscht noch ein Stück über den Tisch
+    slide: () => { const len = Math.ceil(.15 * sr), x = new Float32Array(len); for (let i = 0; i < len; i++) { const t = i / len; x[i] = (Math.random() * 2 - 1) * Math.min(1, t * 5) * (1 - t) * (1 - t); } biquad(x, 'bp', rnd(450, 750), .6); return norm(biquad(x, 'lp', 1400)); },
+    // Holzklang beim Auswählen: tief und trocken
+    tok: () => norm(biquad(click(modal([[rnd(195, 220), .55, .045], [rnd(440, 495), .45, .03], [rnd(770, 850), .28, .018], [rnd(1280, 1400), .13, .01], [rnd(2100, 2400), .05, .006]], .22), .14, 1700, 2.5), 'lp', 2800)),
+    tokLow: () => norm(biquad(click(modal([[rnd(165, 185), .55, .04], [rnd(370, 415), .45, .027], [rnd(650, 720), .25, .016], [rnd(1080, 1180), .1, .009]], .2), .1, 1400, 2.5), 'lp', 2300)),
+    // Anklopfen an der Holztür (jemand setzt sich an den Tisch)
+    knock: () => norm(biquad(click(modal([[rnd(115, 135), .5, .07], [rnd(280, 315), .5, .05], [rnd(590, 650), .34, .03], [rnd(1130, 1240), .18, .015]], .34), .3, 1500, 3), 'lp', 2400)),
+    // Faust auf den Tisch
+    thump: () => norm(biquad(click(modal([[rnd(60, 70), .8, .11], [rnd(135, 155), .55, .06], [rnd(290, 330), .33, .035], [rnd(600, 660), .16, .02]], .5), .25, 800, 4), 'lp', 1200)),
+    // Münze fällt auf den Tisch und klingt nach
+    coin: () => { const f0 = rnd(1700, 2700), tb = rnd(.15, .25); return norm(click(modal([1, 1.58, 2.27, 2.85, 3.62, 4.4].map((r, i) => [f0 * r * rnd(.99, 1.01), [1, .7, .55, .4, .25, .15][i], tb * [1, .85, .7, .55, .45, .35][i]]), .8), .45, 5500, 1)); },
+    // kleine Handglocke („Du bist dran“)
+    bell: () => { const f0 = rnd(1035, 1055); return norm(click(modal([.5, 1, 1.19, 1.5, 2, 2.5, 2.98].map((r, i) => [f0 * r, [.25, 1, .45, .3, .4, .18, .12][i], [.9, .8, .6, .48, .38, .28, .2][i]]), 1), .15, 4000, 1)); },
+    // Rahmentrommel: tiefer Schlag in die Mitte und heller Fingerschlag am Rand
+    dum: () => norm(biquad(click(modal([[rnd(66, 74), .8, .17], [rnd(108, 118), .4, .09], [rnd(148, 162), .3, .06], [rnd(192, 208), .2, .04], [rnd(238, 258), .12, .03]], .6), .25, 600, 4), 'lp', 1500)),
+    tek: () => norm(biquad(click(modal([[rnd(310, 350), .4, .03], [rnd(680, 780), .3, .015], [rnd(1250, 1400), .12, .008]], .12), .5, 2400, 1.5), 'lp', 4000))
+  };
+  const banks = {};
+  function v(name, count = 8) { const b = banks[name] || (banks[name] = []); if (b.length < count) { const x = V[name](); b.push(x); return x; } return b[Math.random() * b.length | 0]; }
+
+  // ---- Laute: zwei leicht verstimmte Saiten pro Ton (wie bei einer echten Laute), dazu der hohle Klangkörper
+  function string(f, t60, bright, pos, len) {
+    const P = sr / f - 0.5; let N = Math.floor(P), d = P - N; if (d < 0.15) { N--; d++; }
+    const C = (1 - d) / (1 + d), buf = new Float32Array(N), out = new Float32Array(len);
+    let lp = 0; for (let i = 0; i < N; i++) { lp += bright * ((Math.random() * 2 - 1) - lp); buf[i] = lp; }
+    const ex = buf.slice(), p = Math.max(1, Math.round(N * pos)); let mean = 0;
+    for (let i = 0; i < N; i++) { buf[i] = ex[i] - (i >= p ? ex[i - p] : 0); mean += buf[i]; }
+    mean /= N; for (let i = 0; i < N; i++) buf[i] -= mean;
+    const rho = Math.pow(0.001, 1 / (f * t60));
+    let idx = 0, prev = 0, ax = 0, ay = 0;
+    for (let n = 0; n < len; n++) {
+      const cur = buf[idx]; out[n] = cur;
+      const avg = 0.5 * (cur + prev); prev = cur;
+      const y = C * avg + ax - C * ay; ax = avg; ay = y;
+      buf[idx] = y * rho; if (++idx === N) idx = 0;
+    }
+    return out;
+  }
+  const lute = {};
+  function pluck(f, bright = 0.4, count = 2) {
+    const key = Math.round(f * 10) + ':' + bright, c = lute[key] || (lute[key] = []);
+    if (c.length >= count) return c[Math.random() * c.length | 0];
+    const t60 = Math.min(2.2, Math.max(0.8, 2.4 - f / 350)), len = Math.ceil((t60 * 0.9 + 0.15) * sr);
+    const a = string(f, t60, bright, rnd(0.12, 0.2), len), b = string(f * Math.pow(2, rnd(1.5, 3) / 1200), t60 * 0.95, bright, rnd(0.12, 0.2), len);
+    const off = Math.round(rnd(0.002, 0.004) * sr), x = new Float32Array(len);
+    for (let i = 0; i < len; i++) x[i] = a[i] + (i >= off ? b[i - off] * 0.8 : 0);
+    biquad(x, 'hp', 70); biquad(x, 'peak', 115, 1.4, 5); biquad(x, 'peak', 260, 1.2, 3); biquad(x, 'hs', 2500, 0.7, -7); biquad(x, 'lp', 6500);
+    const fade = Math.ceil(0.1 * sr); for (let i = 0; i < fade; i++) x[len - 1 - i] *= i / fade;
+    norm(x); c.push(x); return x;
+  }
+
+  // ---- Mischpult für ein Ereignis (Stereo); wird so lang, wie der letzte Klang ausklingt
+  function Mix() {
+    const parts = [];
+    return {
+      add(x, t, g = 1, pan = 0) { if (t >= 0) parts.push([x, Math.round(t * sr), g, Math.max(-1, Math.min(1, pan))]); },
+      done() {
+        let n = 1; for (const [x, o] of parts) n = Math.max(n, o + x.length);
+        const L = new Float32Array(n), R = new Float32Array(n);
+        for (const [x, o, g, pan] of parts) {
+          const a = (pan + 1) * Math.PI / 4, gl = Math.cos(a) * g * Math.SQRT2, gr = Math.sin(a) * g * Math.SQRT2;
+          for (let i = 0; i < x.length; i++) { L[o + i] += x[i] * gl; R[o + i] += x[i] * gr; }
+        }
+        return { n, L, R };
+      }
+    };
+  }
+  const notes = (m, list, bright, g, t0 = 0, dt = 0, pan0 = 0, dpan = 0) => list.forEach((k, i) => m.add(pluck(hz(k), bright), t0 + i * dt, g, pan0 + i * dpan));
+
+  // ---- die Geräusche des Spiels; jedes liefert [Mischung, Hallanteil]
+  const R = {
+    // Würfeln: kurz in der Hand schütteln, Flug, Aufprall – genau wie die Animation (Aufprall nach 0,55 s,
+    // Abpraller landet nach 0,88 s, je Würfel 70 ms später) und von links nach rechts dort, wo der Würfel liegt
+    roll(list) {
+      if (!Array.isArray(list)) list = Array.from({ length: list || 6 }, () => ({}));
+      const n = list.length, m = Mix(1.6 + 0.07 * n);
+      for (let k = 0; k < 5 + Math.min(n, 4); k++) m.add(v('cup'), k % 2 ? rnd(0, .07) : rnd(.11, .19), rnd(.06, .14), rnd(-.15, .15));
+      list.forEach((d, i) => {
+        const pan = d.x != null ? Math.max(-.6, Math.min(.6, (d.x - .5) * 1.2)) : rnd(-.4, .4), t0 = .55 + i * .07 + rnd(-.008, .008);
+        m.add(v('hard', 10), t0, rnd(.7, .95), pan);
+        let t = t0 + .33 + rnd(-.012, .012); m.add(v('soft', 10), t, rnd(.32, .45), pan);
+        let dt = rnd(.05, .065), g = rnd(.24, .32);
+        for (let k = 0, kk = 3 + (Math.random() * 2 | 0); k < kk; k++) { t += dt; dt *= .7; g *= .62; m.add(v('soft', 10), t, g, pan); }
+        m.add(v('slide', 4), t0 + .35, rnd(.05, .09), pan);
+      });
+      if (n > 1) for (let k = 0, kk = Math.min(3, n - 1); k < kk; k++) m.add(v('tick'), rnd(.6, .9 + .07 * n), rnd(.2, .38), rnd(-.4, .4));
+      return [m, .07];
     },
-    pick() { const t = ctx.currentTime; tone(t, 1400, 0.05, 0.2, 'triangle'); hit(t, 3000, 6, 0.03, 0.18); },
-    unpick() { const t = ctx.currentTime; tone(t, 880, 0.05, 0.16, 'triangle'); },
+    pick() { const m = Mix(.3); m.add(v('tok'), 0, .6); return [m, .06]; },
+    unpick() { const m = Mix(.3); m.add(v('tokLow'), 0, .45); return [m, .06]; },
+    // Münzen fallen nacheinander auf den Tisch, springen kurz auf und klingen aus
     coins(k) {
-      const t = ctx.currentTime;
-      for (let i = 0; i < k; i++) { const ti = t + i * r(0.06, 0.09), f = r(2300, 3400); tone(ti, f, 0.35, 0.1); tone(ti, f * 1.5, 0.22, 0.05); hit(ti, 6000, 2, 0.04, 0.1); }
+      const m = Mix(1.1 + k * .09);
+      for (let i = 0; i < k; i++) {
+        const t = i * rnd(.05, .085) + rnd(0, .015), c = v('coin', 10), p = rnd(-.35, .35), g = rnd(.28, .4);
+        m.add(c, t, g, p); m.add(c, t + rnd(.03, .05), g * .4, p); if (Math.random() < .5) m.add(c, t + rnd(.08, .11), g * .15, p);
+        m.add(v('tok'), t, .1, p);
+      }
+      return [m, .14];
     },
-    farkle() { const t = ctx.currentTime; tone(t, 311, 0.28, 0.2, 'triangle', 294); tone(t + 0.3, 233, 0.6, 0.22, 'triangle', 175); hit(t + 0.3, 220, 1, 0.25, 0.22); },
-    hot() { const t = ctx.currentTime; [784, 988, 1175, 1568].forEach((f, i) => tone(t + i * 0.07, f, 0.3, 0.12)); },
-    turn() { const t = ctx.currentTime; tone(t, 880, 0.35, 0.11); tone(t + 0.13, 1319, 0.5, 0.11); },
-    join() { tone(ctx.currentTime, 520, 0.14, 0.15, 'sine', 820); },
-    leave() { tone(ctx.currentTime, 700, 0.16, 0.13, 'sine', 420); },
-    start() { const t = ctx.currentTime; [196, 393, 589, 782].forEach((f, i) => tone(t, f, 1.6 - i * 0.3, 0.16 / (i + 1))); },
+    // Pech: Faust auf den Tisch, die Würfel hüpfen, die Laute fällt traurig nach unten
+    farkle() {
+      const m = Mix(2.4); m.add(v('thump', 4), 0, .7);
+      for (let k = 0; k < 3; k++) m.add(v('soft', 10), rnd(.08, .2), rnd(.06, .12), rnd(-.4, .4));
+      [[57, .16], [53, .36], [50, .58]].forEach(([k, t], i) => m.add(pluck(hz(k), .28), t, .4 - i * .03, -.1));
+      return [m, .22];
+    },
+    hot() { const m = Mix(2); notes(m, [62, 66, 69, 74], .45, .34, 0, .07, -.2, .13); return [m, .25]; },
+    turn() { const m = Mix(1.8); const b = v('bell', 4); m.add(b, 0, .28, .1); m.add(b, .17, .18, .1); return [m, .2]; },
+    join() { const m = Mix(.8); m.add(v('knock', 4), 0, .6, -.1); m.add(v('knock', 4), .15, .45, -.1); return [m, .1]; },
+    leave() { const m = Mix(2); m.add(pluck(hz(57), .28), 0, .3); m.add(pluck(hz(52), .28), .18, .28); return [m, .25]; },
+    start() { const m = Mix(2.6); notes(m, [50, 57, 62, 66, 69], .4, .3, 0, .024, -.3, .15); return [m, .28]; },
     win(mine) {
-      const t = ctx.currentTime, g = mine ? 1 : 0.55;
-      [523, 659, 784].forEach((f, i) => { tone(t + i * 0.11, f, 0.45, 0.14 * g, 'triangle'); tone(t + i * 0.11, f * 2, 0.35, 0.04 * g); });
-      tone(t + 0.33, 1047, 1.2, 0.15 * g, 'triangle'); tone(t + 0.33, 1568, 1, 0.05 * g);
-      for (let i = 0; i < 6; i++) tone(t + 0.45 + i * 0.08, r(2500, 3600), 0.3, 0.05 * g);
+      const m = Mix(3.4);
+      if (mine) { notes(m, [62, 66, 69, 74], .45, .4, 0, .11, -.2, .13); notes(m, [62, 69, 74, 78, 81], .45, .34, .55, .025, -.3, .15); }
+      else notes(m, [50, 57, 62, 65], .3, .26, 0, .03, -.2, .13);
+      return [m, .3];
     }
   };
-  if (AC) for (const ev of ['click', 'touchend', 'keydown']) addEventListener(ev, () => { if (on) ready(); }, { passive: true }); // Browser erlauben Ton erst nach einer Berührung
+  return { R, v, pluck, hz };
+}
+
+// ---- Hintergrundmusik: eigene Melodie in D-dorisch im 6/8-Takt, Laute + Basslaute + Bordun + Rahmentrommel
+function makeMusic(ctx, out, syn) {
+  const BAR = 1.2, E = BAR / 6, hz = syn.hz, rnd = (a, b) => a + Math.random() * (b - a);
+  const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, midi = s => 12 * (+s.slice(-1) + 1) + NOTE[s[0]];
+  const A = [['A4:2 D5:1 D5:2 E5:1', 'Dm'], ['F5:2 E5:1 D5:2 C5:1', 'C'], ['D5:1 C5:1 A4:1 F4:2 G4:1', 'Dm'], ['A4:2 G4:1 E4:3', 'Am'],
+    ['A4:2 D5:1 D5:2 E5:1', 'Dm'], ['F5:2 G5:1 E5:2 C5:1', 'C'], ['D5:1 B4:1 G4:1 B4:2 A4:1', 'G'], ['A4:1 F4:1 E4:1 D4:3', 'Dm']];
+  const B = [['F5:3 E5:2 D5:1', 'F'], ['C5:3 G4:2 C5:1', 'C'], ['D5:2 E5:1 F5:2 D5:1', 'Dm'], ['E5:3 A4:3', 'Am'],
+    ['F5:3 G5:2 F5:1', 'F'], ['E5:2 D5:1 C5:2 E5:1', 'C'], ['D5:2 B4:1 G4:2 B4:1', 'G'], ['A4:1 G4:1 E4:1 D4:3', 'Dm']];
+  const CH = { Dm: [50, 57], C: [48, 55], Am: [45, 52], G: [43, 50], F: [41, 48] };
+  const bufs = new WeakMap();
+  const ab = x => { let b = bufs.get(x); if (!b) { b = ctx.createBuffer(1, x.length, ctx.sampleRate); b.getChannelData(0).set(x); bufs.set(x, b); } return b; };
+  function play(x, t, g, pan) {
+    const s = ctx.createBufferSource(), v = ctx.createGain(); s.buffer = ab(x); v.gain.value = g; s.connect(v);
+    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; v.connect(p); p.connect(out); } else v.connect(out);
+    s.start(Math.max(t, ctx.currentTime));
+  }
+  const h = () => rnd(-.006, .006);
+  const mel = (k, t, g) => play(syn.pluck(hz(k), .32, 1), t + h(), g * rnd(.9, 1.06), .15);
+  const bass = (k, t, g) => play(syn.pluck(hz(k), .22, 1), t + h(), g, -.25);
+  const drum = (name, t, g) => play(syn.v(name, 4), t + h() * .5, g * rnd(.9, 1.08), 0);
+  function bar(t, i) {
+    if (i < 0) { drum('dum', t, .4); drum('dum', t + 3 * E, .28); return; } // Einleitung: nur Trommel und Bordun
+    const [line, ch] = (i < 16 ? A : B)[i % 8], end = i % 8 === 7, calm = i < 8;
+    let pos = 0;
+    for (const tok of line.split(' ')) { const [n, d] = tok.split(':'); mel(midi(n), t + pos * E, pos % 3 === 0 ? .34 : .27); pos += +d; }
+    const [r, f] = CH[ch];
+    if (i < 16) { bass(r, t, .26); bass(f, t + 3 * E, .2); }
+    else { bass(r, t, .26); bass(f, t + 2 * E, .15); bass(r + 12, t + 3 * E, .19); bass(f, t + 5 * E, .14); }
+    drum('dum', t, .5); drum('dum', t + 3 * E, .34);
+    if (!calm) { if (end) { drum('tek', t + 4 * E, .18); drum('tek', t + 5 * E, .24); } else { drum('tek', t + 2 * E, .2); drum('tek', t + 5 * E, .22); if (i >= 16) drum('tek', t + 4 * E, .1); } }
+  }
+  // Bordun: tiefer Dauerton wie bei Dudelsack oder Drehleier (D und A), atmet leicht
+  let drone = null;
+  function wave(f0) {
+    const H = Math.min(40, Math.floor(2400 / f0)), re = new Float32Array(H + 1), im = new Float32Array(H + 1);
+    for (let k = 1; k <= H; k++) { const f = f0 * k; im[k] = Math.pow(k, -0.8) / (1 + Math.pow(f / 800, 2)) * (1 + 2 * Math.exp(-Math.pow((f - 1000) / 260, 2))) * (k % 2 ? 1 : 0.55); }
+    return ctx.createPeriodicWave(re, im);
+  }
+  function startDrone(t) {
+    const g = ctx.createGain(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800; lp.Q.value = 0.5;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.07, t + 3); g.connect(lp); lp.connect(out);
+    const osc = [[hz(38), 1, 0], [hz(45), .6, 0], [hz(50), .3, 5]].map(([f, a, c]) => { const o = ctx.createOscillator(), vg = ctx.createGain(); o.setPeriodicWave(wave(f)); o.frequency.value = f; o.detune.value = c; vg.gain.value = a; o.connect(vg); vg.connect(g); o.start(t); return o; });
+    const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.21; lg.gain.value = 0.01; lfo.connect(lg); lg.connect(g.gain); lfo.start(t); osc.push(lfo);
+    drone = { g, osc };
+  }
+  let next = 0, idx = -2;
   return {
-    play(name, ...a) { if (ready()) { try { S[name](...a); } catch (e) {} } },
-    get on() { return on; },
-    set(v) { on = !!v; store.set('wt-sound', on); if (!on && ctx) { try { ctx.suspend(); } catch (e) {} } }
+    BAR,
+    start(t) { next = t; idx = -2; startDrone(t); },
+    fill(until) { while (next < until) { bar(next, idx); next += BAR; idx = idx + 1 > 31 ? 0 : idx + 1; } },
+    stop(t) { if (!drone) return; const d = drone; drone = null; d.osc.forEach(o => { try { o.stop(t + 0.1); } catch (e) {} }); }
+  };
+}
+
+const SFX = (() => {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  let ctx = null, master = null, verb = null, syn = null;
+  let sfxOn = store.get('wt-sound', true), musicOn = store.get('wt-music', true);
+  function ensure() {
+    if (!AC) return false;
+    if (!ctx) {
+      try { ctx = new AC(); } catch (e) { return false; }
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
+      master = ctx.createGain(); master.gain.value = 0.75; master.connect(comp); comp.connect(ctx.destination);
+      // kleiner Raumhall (Wirtsstube)
+      const sr = ctx.sampleRate, len = Math.ceil(sr * 1.1), ir = ctx.createBuffer(2, len, sr);
+      for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < len; i++) { const t = i / sr; lp += ((Math.random() * 2 - 1) - lp) * (0.08 + 0.6 * Math.exp(-t / 0.25)); d[i] = lp * Math.exp(-t / 0.24) * (1 - Math.exp(-t / 0.005)); } }
+      verb = ctx.createConvolver(); verb.buffer = ir; const vg = ctx.createGain(); vg.gain.value = 0.9; verb.connect(vg); vg.connect(master);
+      syn = makeSynth(sr);
+    }
+    if (ctx.state !== 'running' && (sfxOn || musicOn)) { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+    return true;
+  }
+  function out([mix, wet]) {
+    const m = mix.done(), b = ctx.createBuffer(2, m.n, ctx.sampleRate); b.getChannelData(0).set(m.L); b.getChannelData(1).set(m.R);
+    const s = ctx.createBufferSource(); s.buffer = b; s.connect(master);
+    const w = ctx.createGain(); w.gain.value = wet; s.connect(w); w.connect(verb); s.start();
+  }
+  // Musik läuft nur, solange die Seite sichtbar ist
+  let mus = null, musBus = null, musTimer = 0;
+  function musicStart() {
+    if (mus || !musicOn || document.hidden || !ensure()) return;
+    const t = ctx.currentTime + 0.15;
+    musBus = ctx.createGain(); musBus.gain.setValueAtTime(0, t); musBus.gain.linearRampToValueAtTime(0.5, t + 2.5); musBus.connect(master);
+    const send = ctx.createGain(); send.gain.value = 0.3; musBus.connect(send); send.connect(verb);
+    mus = makeMusic(ctx, musBus, syn); mus.start(t); mus.fill(t + 1.5);
+    musTimer = setInterval(() => { if (mus) mus.fill(ctx.currentTime + 1.5); }, 250);
+  }
+  function musicStop() {
+    if (!mus) return;
+    clearInterval(musTimer); const t = ctx.currentTime, bus = musBus;
+    bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value, t); bus.gain.linearRampToValueAtTime(0, t + 0.6);
+    mus.stop(t + 0.7); mus = null; musBus = null;
+    setTimeout(() => { try { bus.disconnect(); } catch (e) {} if (!sfxOn && !musicOn && ctx) { try { ctx.suspend(); } catch (e) {} } }, 900);
+  }
+  if (AC) {
+    for (const ev of ['click', 'touchend', 'keydown']) addEventListener(ev, () => { if (sfxOn || musicOn) { ensure(); if (musicOn) musicStart(); } }, { passive: true }); // Ton erst nach einer Berührung erlaubt
+    document.addEventListener('visibilitychange', () => { if (document.hidden) musicStop(); else if (musicOn && ctx) { ensure(); musicStart(); } });
+  }
+  return {
+    play(name, ...a) { if (!sfxOn || !ensure()) return; try { out(syn.R[name](...a)); } catch (e) { console.warn('Sound', name, e); } },
+    get on() { return sfxOn; },
+    set(v) { sfxOn = !!v; store.set('wt-sound', sfxOn); if (sfxOn) ensure(); else if (!musicOn && ctx) { try { ctx.suspend(); } catch (e) {} } },
+    get music() { return musicOn; },
+    setMusic(v) { musicOn = !!v; store.set('wt-music', musicOn); if (musicOn) { ensure(); musicStart(); } else musicStop(); },
+    // nur für Tests: Geräusch berechnen, ohne es abzuspielen; Musik offline aufnehmen
+    debug: {
+      render(name, ...a) { ensure(); const [mix, wet] = syn.R[name](...a), m = mix.done(); return { L: m.L, R: m.R, sr: ctx.sampleRate, wet }; },
+      async music(sec) {
+        ensure(); const off = new OfflineAudioContext(2, Math.ceil(sec * ctx.sampleRate), ctx.sampleRate), g = off.createGain(); g.gain.value = 0.5; g.connect(off.destination);
+        const m = makeMusic(off, g, syn); m.start(0); m.fill(sec); const b = await off.startRendering(); return { L: b.getChannelData(0), R: b.getChannelData(1), sr: b.sampleRate };
+      }
+    }
   };
 })();
 const later = (f, ms) => setTimeout(f, ms);
@@ -907,8 +1133,9 @@ function sfxCheck() {
   if (gain > 0) SFX.play('coins', Math.min(7, 2 + Math.round(gain / 300)));
   if (s.rollId !== p.rollId && s.n > 0) {
     const hot = s.n === 6 && p.n > 0 && p.curId === s.curId; // alle Würfel gewertet, nochmal sechs
-    if (hot) { SFX.play('hot'); later(() => SFX.play('roll', 6), 220); } else SFX.play('roll', s.n);
-    if (s.sub === 'farkle') later(() => SFX.play('farkle'), hot ? 1150 : 950);
+    if (hot) SFX.play('hot');
+    SFX.play('roll', N.dice); // klingt dort, wo die Würfel landen
+    if (s.sub === 'farkle') later(() => SFX.play('farkle'), 950 + 70 * (s.n - 1)); // wenn der letzte Würfel liegt
   }
   if (s.ids.length < p.ids.length) SFX.play('leave');
   if (s.curId !== p.curId && s.curId === myId) later(() => SFX.play('turn'), gain > 0 ? 450 : 150);
@@ -1008,7 +1235,9 @@ function renderGame() {
   } else if (!over && N.sub === 'start') info = mine ? 'Dein Zug – wirf die Würfel!' : `${cp.name} greift zum Würfelbecher …`;
   $('g-sel').textContent = info; $('g-sel').classList.toggle('bad', bad);
 
-  $('g-banner').innerHTML = !over && N.sub === 'farkle' ? `<div class="banner bad">Pech gehabt – keine Punkte!</div>` : '';
+  // „Pech“ erscheint, wenn der letzte Würfel liegt – und nur einmal pro Wurf
+  const bKey = !over && N.sub === 'farkle' ? 'f' + N.rollId : '', ban = $('g-banner');
+  if (ban.dataset.k !== bKey) { ban.dataset.k = bKey; ban.innerHTML = bKey ? `<div class="banner bad" style="animation-delay:${(0.95 + 0.07 * (N.dice.length - 1)).toFixed(2)}s">Pech gehabt – keine Punkte!</div>` : ''; }
   $('g-controls').classList.toggle('hidden', !mine || over || N.sub === 'farkle');
   const left = N.dice.length - picked.length;
   $('g-roll').textContent = N.sub === 'start' ? 'Würfeln' : `Weiterwürfeln (${left === 0 ? 6 : left} Würfel)`;
@@ -1093,16 +1322,23 @@ $('c-yes').addEventListener('click', () => { const id = kickId; closeKick(); if 
 $('confirm').addEventListener('click', e => { if (e.target.id === 'confirm') closeKick(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && kickId) closeKick(); });
 
-// Lautsprecher-Knopf: Soundeffekte an/aus (wird im Browser gemerkt)
+// Zwei Knöpfe: Musik an/aus und Soundeffekte an/aus (jedes Gerät merkt sich beides einzeln)
 const SND_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 const SND_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const NOTE_SVG = '<path d="M9 17.5V6l10-2.2v11.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="2.6" fill="currentColor"/><circle cx="16.5" cy="15.2" r="2.6" fill="currentColor"/>';
+const MUS_ON = `<svg viewBox="0 0 24 24" aria-hidden="true">${NOTE_SVG}</svg>`;
+const MUS_OFF = `<svg viewBox="0 0 24 24" aria-hidden="true">${NOTE_SVG}<path d="M3.5 3.5l17 17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 function paintSnd() {
-  const b = $('snd');
+  const b = $('snd'), m = $('mus');
   b.innerHTML = SFX.on ? SND_ON : SND_OFF;
   b.setAttribute('aria-pressed', String(SFX.on));
   b.title = SFX.on ? 'Soundeffekte an – tippen zum Ausschalten' : 'Soundeffekte aus – tippen zum Einschalten';
+  m.innerHTML = SFX.music ? MUS_ON : MUS_OFF;
+  m.setAttribute('aria-pressed', String(SFX.music));
+  m.title = SFX.music ? 'Musik an – tippen zum Ausschalten' : 'Musik aus – tippen zum Einschalten';
 }
 $('snd').addEventListener('click', () => { SFX.set(!SFX.on); paintSnd(); if (SFX.on) SFX.play('pick'); });
+$('mus').addEventListener('click', () => { SFX.setMusic(!SFX.music); paintSnd(); });
 paintSnd();
 
 $('g-roll').addEventListener('click', () => doAction('roll'));
@@ -1123,7 +1359,7 @@ addEventListener('hashchange', fromHash);
   draw(false);
   const toss = () => { if (!$('v-home').classList.contains('hidden')) draw(true); };
   setTimeout(toss, 300);
-  box.parentNode.addEventListener('click', () => { toss(); SFX.play('roll', demo.length); });
+  box.parentNode.addEventListener('click', () => { toss(); SFX.play('roll', demo); });
 }
 
 render();
