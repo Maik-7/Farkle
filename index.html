@@ -31,7 +31,8 @@ h2{font:400 28px/1.1 "Pirata One",Georgia,serif;margin:0;color:var(--brass)}
 label.f{display:grid;gap:6px;font-weight:700}
 input.t,select{min-height:46px;border-radius:12px;border:2px solid transparent;padding:0 14px;font:500 17px "Alegreya Sans",system-ui,sans-serif;background:var(--bone);color:var(--pip);width:100%}
 input.t:focus-visible,select:focus-visible,button:focus-visible,.die:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
-#j-code{text-transform:lowercase;letter-spacing:.1em}
+#j-code{text-transform:uppercase;letter-spacing:.14em;font-weight:700}
+#j-code::placeholder{text-transform:none;letter-spacing:normal;font-weight:500}
 button{font:700 17px "Alegreya Sans",system-ui,sans-serif;cursor:pointer}
 .b{appearance:none;border:0;border-radius:999px;min-height:48px;padding:0 22px;background:var(--brass);color:#2a1a0c;box-shadow:0 3px 0 #9a6f22}
 .b:active{transform:translateY(2px);box-shadow:0 1px 0 #9a6f22}
@@ -47,7 +48,7 @@ button{font:700 17px "Alegreya Sans",system-ui,sans-serif;cursor:pointer}
 .showcase{background:radial-gradient(ellipse at 50% 40%,var(--felt),var(--felt2));border-radius:28px;border:10px solid var(--wood2);min-height:260px;display:grid;place-items:center;padding:24px;box-shadow:inset 0 0 40px rgba(0,0,0,.5)}
 .showcase .dice{justify-content:center}
 /* Lobby */
-.code{font:400 40px/1 "Pirata One",Georgia,serif;letter-spacing:.12em;color:var(--brass)}
+.code{font:800 32px/1 "Alegreya Sans",system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--bone);background:rgba(0,0,0,.3);border-radius:12px;padding:8px 12px 8px 16px}
 .plist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .plist li{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.22);border-radius:14px;padding:8px 10px 8px 14px;min-height:56px}
 .plist .nm{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -62,18 +63,23 @@ button{font:700 17px "Alegreya Sans",system-ui,sans-serif;cursor:pointer}
 .turnline{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
 .turnline b{font:400 30px/1.1 "Pirata One",Georgia,serif;color:var(--bone)}
 .pot{font-weight:800;color:var(--brass);font-size:20px}
-.dice{display:flex;flex-wrap:wrap;gap:clamp(6px,2vw,18px);min-height:calc(var(--s) + 24px);align-items:center;padding:6px 0}
-.tablebox{--s:clamp(36px,10.5vw,70px)}
+.dice{display:flex;flex-wrap:wrap;gap:calc(var(--s) * .32);min-height:calc(var(--s) + 28px);align-items:center;padding:8px 0 10px}
+.tablebox{--s:clamp(34px,9.6vw,64px)}
 @media(max-width:480px){.table{border-width:8px}}
 .die{--h:calc(var(--s) / 2);width:var(--s);height:var(--s);perspective:700px;border-radius:18%;transition:transform .15s;position:relative;background:none;border:0;padding:0}
 .die.sel{transform:translateY(-10px)}
 .die.sel::after{content:"";position:absolute;inset:-7px;border-radius:24%;border:3px solid var(--brass);box-shadow:0 0 18px rgba(226,173,75,.6)}
 .die.can{cursor:pointer}
-.die.toss{animation:toss .9s cubic-bezier(.3,.6,.4,1)}
-@keyframes toss{0%{transform:translate(-40px,-50px) scale(1.15)}55%{transform:translate(4px,6px) scale(.98)}75%{transform:translate(-2px,-4px)}100%{transform:none}}
-.cube{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform 1s cubic-bezier(.15,.75,.3,1)}
-.fc{position:absolute;inset:0;border-radius:18%;background:var(--bone);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:14%;gap:2%;backface-visibility:hidden;
-  box-shadow:inset 0 -5px 0 rgba(0,0,0,.14),inset 0 3px 0 rgba(255,255,255,.6)}
+.die::before{content:"";position:absolute;left:6%;right:6%;bottom:-16%;height:26%;background:radial-gradient(closest-side,rgba(0,0,0,.5),transparent);pointer-events:none}
+.die.toss{animation:toss 1.05s cubic-bezier(.25,.7,.35,1) backwards}
+@keyframes toss{0%{transform:translateY(-70%) scale(1.12)}50%{transform:translateY(5%) scale(.98)}70%{transform:translateY(-6%)}86%{transform:translateY(1%)}100%{transform:none}}
+.cube{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform 1.05s cubic-bezier(.2,.65,.3,1)}
+.fc{position:absolute;inset:0;border-radius:12%;background:var(--bone);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:14%;gap:2%;-webkit-backface-visibility:hidden;backface-visibility:hidden;
+  box-shadow:inset 0 -4px 0 rgba(0,0,0,.14),inset 0 2px 0 rgba(255,255,255,.6)}
+/* Kern: füllt den Würfel innen, damit man an den runden Ecken nicht hindurchsieht */
+.core{position:absolute;inset:1px;background:var(--bone)}
+.jk .core{background:var(--jk)}
+.cx{transform:rotateY(90deg)}.cy{transform:rotateX(90deg)}
 .fc i{border-radius:50%;margin:12%;background:transparent}
 .fc i.p{background:var(--pip);box-shadow:inset 0 2px 1px rgba(0,0,0,.5)}
 .jk .fc{background:var(--jk);box-shadow:inset 0 -5px 0 rgba(0,0,0,.4),inset 0 2px 0 rgba(255,255,255,.12)}
@@ -121,7 +127,7 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 <main>
   <header>
     <h1>Farkle</h1>
-    <p class="tag">Zehntausend für 2 bis 8 Spieler – jeder am eigenen Handy</p>
+    <p class="tag">2 bis 8 Spieler</p>
   </header>
 
   <!-- Startseite -->
@@ -244,24 +250,30 @@ function faceHTML(v, j) {
   return h;
 }
 const SHOW = { 1: [0, 0], 6: [0, 180], 2: [0, -90], 5: [0, 90], 3: [-90, 0], 4: [90, 0] };
-function cubeHTML(d) {
-  let f = ''; for (let v = 1; v <= 6; v++) f += `<div class="fc f${v}">${faceHTML(v, d.j)}</div>`;
-  const [x, y] = SHOW[d.v];
-  return `<div class="cube" style="transform:rotateX(${x}deg) rotateY(${y}deg)">${f}</div>`;
+const rnd360 = () => Math.random() * 360 | 0;
+// start: Anfangslage [x, y] in Grad; ohne Angabe liegt der Würfel schon auf seinem Wert
+function cubeHTML(d, start) {
+  let f = '<i class="core"></i><i class="core cx"></i><i class="core cy"></i>';
+  for (let v = 1; v <= 6; v++) f += `<div class="fc f${v}">${faceHTML(v, d.j)}</div>`;
+  const [x, y] = start || SHOW[d.v];
+  return `<div class="cube" data-rx="${x}" data-ry="${y}" style="transform:rotateX(${x}deg) rotateY(${y}deg)">${f}</div>`;
 }
 function flatHTML(d) { return `<div class="flat${d.j ? ' jk' : ''}"><div class="fc">${faceHTML(d.v, d.j)}</div></div>`; }
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-function spin(el, v) {
+// Rollt einen Würfel von seiner jetzigen Lage aus weiter, bis Wert v oben liegt – ohne Sprung
+function spin(el, v, i = 0) {
   const cube = el.querySelector('.cube');
-  if (reduce) return;
   const [x, y] = SHOW[v];
-  cube.style.transition = 'none';
-  cube.style.transform = `rotateX(${Math.random() * 360 | 0}deg) rotateY(${Math.random() * 360 | 0}deg)`;
-  el.classList.remove('toss'); void el.offsetWidth;
-  cube.style.transition = '';
+  if (reduce) { cube.style.transform = `rotateX(${x}deg) rotateY(${y}deg)`; cube.dataset.rx = x; cube.dataset.ry = y; return; }
+  const up = (cur, t, min) => t + 360 * Math.ceil((cur + min - t) / 360);
+  const nx = up(+cube.dataset.rx || 0, x, 540 + Math.random() * 360);
+  const ny = up(+cube.dataset.ry || 0, y, 540 + Math.random() * 360);
+  cube.dataset.rx = nx; cube.dataset.ry = ny;
+  el.classList.remove('toss');
+  void el.offsetWidth; // Lage übernehmen, damit die Drehung von hier aus startet
+  el.style.animationDelay = cube.style.transitionDelay = i * 60 + 'ms';
   el.classList.add('toss');
-  const kx = 2 + (Math.random() * 2 | 0), ky = 2 + (Math.random() * 2 | 0);
-  cube.style.transform = `rotateX(${x + 360 * kx}deg) rotateY(${y + 360 * ky}deg)`;
+  cube.style.transform = `rotateX(${nx}deg) rotateY(${ny}deg)`;
 }
 
 /* ================= Punkte ================= */
@@ -319,7 +331,8 @@ const role = () => net && net.role;
 const isHost = () => role() === 'host';
 
 function setMsg(t) { msg = t || ''; render(); }
-function newCode() { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < 6; i++) s += a[Math.random() * a.length | 0]; return s; }
+// Lobby-Codes ohne leicht verwechselbare Zeichen (I/1, O/0, S/5, Z/2, B/8)
+function newCode() { const a = 'acdefghjkmnpqrtuvwxy34679'; let s = ''; for (let i = 0; i < 6; i++) s += a[Math.random() * a.length | 0]; return s; }
 function setHash(c) { try { history.replaceState(null, '', c ? '#' + c : location.pathname + location.search); } catch (e) {} }
 function connectAll(opts, onMsg, onUp) {
   return BROKERS.map(url => {
@@ -655,8 +668,9 @@ function renderGame() {
   if (key !== drawnKey) {
     const fresh = N.rollId !== drawnRoll && drawnRoll !== -1;
     drawnKey = key; drawnRoll = N.rollId;
-    box.innerHTML = N.dice.map((d, i) => `<button class="die${d.j ? ' jk' : ''}" data-i="${i}" aria-label="Würfel ${i + 1}: ${d.j && d.v === 1 ? 'Totenkopf' : d.v}">${cubeHTML(d)}</button>`).join('');
-    if (fresh && N.dice.length) box.querySelectorAll('.die').forEach((el, i) => spin(el, N.dice[i].v));
+    const anim = fresh && N.dice.length && !reduce;
+    box.innerHTML = N.dice.map((d, i) => `<button class="die${d.j ? ' jk' : ''}" data-i="${i}" aria-label="Würfel ${i + 1}: ${d.j && d.v === 1 ? 'Totenkopf' : d.v}">${cubeHTML(d, anim ? [rnd360(), rnd360()] : null)}</button>`).join('');
+    if (anim) box.querySelectorAll('.die').forEach((el, i) => spin(el, N.dice[i].v, i));
   }
   box.querySelectorAll('.die').forEach((el, i) => {
     el.classList.toggle('sel', sel.includes(i));
@@ -751,7 +765,7 @@ addEventListener('hashchange', fromHash);
   const demo = [{ v: 1, j: false }, { v: 5, j: false }, { v: 3, j: false }, { v: 1, j: true }, { v: 6, j: false }];
   const box = $('demo');
   box.innerHTML = demo.map(d => `<div class="die${d.j ? ' jk' : ''}">${cubeHTML(d)}</div>`).join('');
-  const toss = () => { if (!$('v-home').classList.contains('hidden')) box.querySelectorAll('.die').forEach((el, i) => { demo[i].v = 1 + (Math.random() * 6 | 0); spin(el, demo[i].v); }); };
+  const toss = () => { if (!$('v-home').classList.contains('hidden')) box.querySelectorAll('.die').forEach((el, i) => { demo[i].v = 1 + (Math.random() * 6 | 0); spin(el, demo[i].v, i); }); };
   setTimeout(toss, 300); box.addEventListener('click', toss);
 }
 
