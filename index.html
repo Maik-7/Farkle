@@ -56,15 +56,31 @@ button{font:700 17px "Alegreya Sans",system-ui,sans-serif;cursor:pointer}
 .badge.off{background:rgba(255,138,122,.16);color:var(--bad)}
 .kick{appearance:none;border:0;background:transparent;color:var(--bad);min-height:44px;padding:0 10px;border-radius:10px;font-size:15px}
 .kick:hover{background:rgba(255,138,122,.12)}
-.switch{display:flex;align-items:center;gap:12px;font-weight:700;cursor:pointer;min-height:44px}
-.switch input{width:24px;height:24px;accent-color:var(--brass)}
+.plist .nm,.board .nm{flex:0 1 auto}
+.sp{flex:1}
+.crown{width:19px;height:19px;vertical-align:-3px;margin-right:6px}
+/* Verbindungsbalken (Ping) */
+.net{display:inline-flex;align-items:center;gap:5px;flex:none}
+.sig{display:inline-flex;align-items:flex-end;gap:2px;height:15px}
+.sig i{width:4px;border-radius:1.5px;background:rgba(246,236,220,.2)}
+.sig i:nth-child(1){height:30%}.sig i:nth-child(2){height:55%}.sig i:nth-child(3){height:78%}.sig i:nth-child(4){height:100%}
+.sig.l1 i:nth-child(-n+1),.sig.l2 i:nth-child(-n+2),.sig.l3 i:nth-child(-n+3),.sig.l4 i{background:var(--c)}
+.sig.l4,.sig.l3{--c:var(--good)}.sig.l2{--c:var(--brass)}.sig.l1{--c:var(--bad)}
+.ms{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Bestätigungsfenster */
+.modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgba(12,6,3,.72)}
+.modal .panel{width:min(100%,440px)}
+.b.danger{background:var(--bad);color:#2b0d08;box-shadow:0 3px 0 #a5463a}
 /* Spieltisch */
 .table{background:radial-gradient(ellipse at 50% 35%,var(--felt),var(--felt2));border:12px solid var(--wood2);border-radius:30px;padding:clamp(14px,3vw,26px);box-shadow:inset 0 0 50px rgba(0,0,0,.55),0 16px 34px rgba(0,0,0,.4);display:grid;gap:16px}
 .turnline{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
 .turnline b{font:400 30px/1.1 "Pirata One",Georgia,serif;color:var(--bone)}
 .pot{font-weight:800;color:var(--brass);font-size:20px}
 .dice{display:flex;flex-wrap:wrap;gap:calc(var(--s) * .32);min-height:calc(var(--s) + 28px);align-items:center;padding:8px 0 10px}
+/* Würfelgröße passt sich dem Platz auf dem Tisch an: 6 Würfel + Abstände = 7,6 Würfelbreiten, immer in einer Reihe */
 .tablebox{--s:clamp(34px,9.6vw,64px)}
+@media(min-width:821px){.tablebox{--s:clamp(34px,4.6vw,64px)}}
+@supports (width:1cqw){.tablebox{container-type:inline-size;--s:clamp(28px,calc(100cqw / 7.8),84px)}}
 @media(max-width:480px){.table{border-width:8px}}
 .die{--h:calc(var(--s) / 2);width:var(--s);height:var(--s);perspective:700px;border-radius:18%;transition:transform .15s;position:relative;background:none;border:0;padding:0}
 .die.sel{transform:translateY(-10px)}
@@ -184,8 +200,15 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
           <option value="10000">10.000 – klassisch</option>
         </select>
       </label>
-      <label class="switch"><input type="checkbox" id="s-joker"> Totenkopf-Joker spielen</label>
-      <p class="tag" style="font-size:15px">Mit Joker hat jeder einen schwarzen Würfel im Satz. Statt der Eins zeigt er einen Totenkopf, und der zählt als jede beliebige Zahl.</p>
+      <label class="f">Totenkopf-Würfel pro Spieler
+        <select id="s-joker">
+          <option value="0">Keine</option>
+          <option value="1">1 Totenkopf-Würfel</option>
+          <option value="2">2 Totenkopf-Würfel</option>
+          <option value="3">3 Totenkopf-Würfel</option>
+        </select>
+      </label>
+      <p class="tag" style="font-size:15px">Totenkopf-Würfel sind schwarz. Statt der Eins zeigen sie einen Totenkopf, und der zählt als jede beliebige Zahl.</p>
       <details>
         <summary>Punkte-Tabelle</summary>
         <div class="rules" id="rules"></div>
@@ -226,6 +249,18 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
   </section>
 </main>
 
+<!-- Bestätigung vor dem Entfernen -->
+<div class="modal hidden" id="confirm" role="dialog" aria-modal="true" aria-labelledby="c-title">
+  <div class="panel stack">
+    <h2 id="c-title">Spieler entfernen?</h2>
+    <p class="tag" id="c-text"></p>
+    <div class="row">
+      <button class="b danger" id="c-yes">Entfernen</button>
+      <button class="b alt" id="c-no">Abbrechen</button>
+    </div>
+  </div>
+</div>
+
 <!-- MQTT: Verbindung zu den Vermittler-Servern -->
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
@@ -249,6 +284,7 @@ function faceHTML(v, j) {
   let h = ''; for (let k = 0; k < 9; k++) h += `<i class="${PIPS[v].includes(k) ? 'p' : ''}"></i>`;
   return h;
 }
+const CROWN = '<svg class="crown" viewBox="0 0 24 24" role="img" aria-label="Gastgeber"><path fill="#e2ad4b" d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 11H5z"/><rect x="5" y="19.5" width="14" height="2.5" rx="1" fill="#e2ad4b"/><circle cx="3" cy="7.5" r="1.6" fill="#f3d58a"/><circle cx="12" cy="4.5" r="1.6" fill="#f3d58a"/><circle cx="21" cy="7.5" r="1.6" fill="#f3d58a"/></svg>';
 const SHOW = { 1: [0, 0], 6: [0, 180], 2: [0, -90], 5: [0, 90], 3: [-90, 0], 4: [90, 0] };
 const rnd360 = () => Math.random() * 360 | 0;
 // start: Anfangslage [x, y] in Grad; ohne Angabe liegt der Würfel schon auf seinem Wert
@@ -327,6 +363,7 @@ let net = null;   // {role, code, clients, up, hostAlive, timers…}
 let N = null;     // Spielstand (beim Gastgeber das Original, bei Gästen die letzte Kopie)
 let msg = '';
 let localSel = [], selRoll = -1;
+let pings = {};   // Spieler-ID → Ping in ms (für die Verbindungsbalken)
 const role = () => net && net.role;
 const isHost = () => role() === 'host';
 
@@ -353,7 +390,7 @@ function noLib() { if (window.mqtt) return false; setMsg('Der Online-Dienst konn
 function leave(text) {
   if (net) {
     const n = net; net = null;
-    clearInterval(n.tick); clearInterval(n.ping); clearTimeout(n.fail); clearTimeout(n.next);
+    clearInterval(n.tick); clearInterval(n.ping); clearInterval(n.netTick); clearTimeout(n.fail); clearTimeout(n.next);
     const T = ROOT + n.code;
     for (const c of n.clients) {
       try {
@@ -365,7 +402,7 @@ function leave(text) {
       } catch (e) {}
     }
   }
-  N = null;
+  N = null; pings = {};
   try { sessionStorage.removeItem('wt-host'); } catch (e) {}
   setHash('');
   msg = text || '';
@@ -379,29 +416,49 @@ function hostLobby(code, keep) {
   leave();
   code = code || newCode();
   const T = ROOT + code;
-  N = keep || { sid: rid(), v: 0, phase: 'lobby', settings: { max: 16, target: 4000, joker: true }, players: [], kicked: [], host: myId,
-    cur: 0, starter: 0, dice: [], sel: [], kept: [], turnPts: 0, rollId: 0, sub: 'start', jk: true, log: '', winner: null };
+  N = keep || { sid: rid(), v: 0, phase: 'lobby', settings: { max: 16, target: 4000, joker: 1 }, players: [], host: myId,
+    cur: 0, starter: 0, dice: [], sel: [], kept: [], turnPts: 0, rollId: 0, sub: 'start', jk: 1, log: '', winner: null };
   N.host = myId;
+  N.settings.joker = Math.min(3, Number(N.settings.joker) | 0); N.jk = Math.min(3, Number(N.jk) | 0); // ältere Stände hatten ja/nein
   let me0 = N.players.find(p => p.id === myId);
   if (!me0) N.players.unshift(me0 = { id: myId, name: myName || 'Gastgeber', score: 0 });
   me0.name = myName || me0.name;
   for (const p of N.players) p.seen = p.id === myId ? Infinity : Date.now();
-  const me = net = { role: 'host', code, clients: [], up: false };
+  const me = net = { role: 'host', code, clients: [], up: false, selfMs: -1, netTs: null };
   msg = 'Lobby wird erstellt …';
   render();
   me.clients = connectAll(
     { will: { topic: T + '/alive', payload: JSON.stringify({ on: false }), qos: 1, retain: true } },
-    (t, m) => { if (net === me && t === T + '/p' && m) fromPlayer(m); },
+    (t, m) => {
+      if (net !== me || !m) return;
+      if (t === T + '/p') fromPlayer(m);
+      // eigene Verbindungsliste kommt zurück: daraus ergibt sich der Ping des Gastgebers
+      else if (t === T + '/net' && me.netTs && m.ts === me.netTs) { me.selfMs = Date.now() - m.ts; me.netTs = null; pings[myId] = me.selfMs; paintNet(); }
+    },
     cl => {
       if (net !== me) return;
-      cl.subscribe(T + '/p', { qos: 1 });
+      cl.subscribe([T + '/p', T + '/net'], { qos: 1 });
       cl.publish(T + '/alive', JSON.stringify({ on: true }), { qos: 1, retain: true });
       cl.publish(T + '/state', JSON.stringify(N), { qos: 1, retain: true });
       if (!me.up) { me.up = true; clearTimeout(me.fail); setHash(code); persist(); setMsg(''); }
     });
   me.fail = setTimeout(() => { if (net === me && !me.up) setMsg('Keine Verbindung zum Online-Dienst. Prüfe dein Internet – es wird weiter versucht.'); }, 10000);
   me.tick = setInterval(() => hostTick(me), 3000);
+  me.netTick = setInterval(() => hostNet(me), 4000);
   if (N.phase === 'play' && N.sub === 'farkle') me.next = setTimeout(nextTurn, 2600);
+}
+
+// Alle 4 Sekunden: Ping-Werte aller Spieler an alle schicken (ohne den Spielstand anzufassen)
+function hostNet(me) {
+  if (net !== me || !me.up) return;
+  const ms = {};
+  for (const p of N.players) {
+    if (p.id === myId) ms[p.id] = me.selfMs;
+    else if (Date.now() - p.seen < 15000) ms[p.id] = p.ms > 0 ? p.ms : -1;
+  }
+  pings = Object.assign({}, ms); paintNet();
+  me.netTs = Date.now();
+  pub(ROOT + me.code + '/net', { ms, ts: me.netTs });
 }
 
 function push() {
@@ -435,7 +492,6 @@ function fromPlayer(m) {
   if (m.aid) { if (seen.has(m.aid)) return; seen.add(m.aid); if (seen.size > 800) seen.clear(); }
   const p = N.players.find(q => q.id === id);
   if (m.t === 'hello') {
-    if (N.kicked.includes(id)) { push(); return; }
     const name = clip(m.name) || 'Spieler';
     if (p) { p.seen = Date.now(); if (p.name !== name) { p.name = name; push(); } else if (!p.on) push(); return; }
     if (N.phase === 'lobby' && N.players.length < N.settings.max) { N.players.push({ id, name, score: 0, seen: Date.now() }); push(); }
@@ -446,6 +502,12 @@ function fromPlayer(m) {
   const wasOff = !p.on; p.seen = Date.now();
   if (m.t === 'bye') { removePlayer(id, `${p.name} hat den Tisch verlassen.`); return; }
   if (m.t === 'drop') { p.seen = Date.now() - 15000; push(); return; } // offline; nach 10 s ohne Rückkehr wird der Zug übersprungen
+  if (m.t === 'ping') { // sofort antworten, damit der Spieler seinen Ping messen kann; er meldet den letzten Wert mit
+    if (Number.isFinite(m.ts)) pub(ROOT + net.code + '/pong', { id, ts: m.ts });
+    const r = Number(m.rtt); if (r > 0 && r < 60000) p.ms = Math.round(r);
+    if (wasOff) push();
+    return;
+  }
   if (m.t === 'act') act(id, m);
   else if (wasOff) push();
 }
@@ -466,9 +528,9 @@ function d6() {
   if (window.crypto && crypto.getRandomValues) { const b = new Uint8Array(1); do crypto.getRandomValues(b); while (b[0] >= 252); return 1 + b[0] % 6; }
   return 1 + (Math.random() * 6 | 0);
 }
-function rawRoll(n, withJoker) {
+function rawRoll(n, jokers) { // die letzten `jokers` Würfel sind Totenkopf-Würfel
   const ds = [];
-  for (let i = 0; i < n; i++) ds.push({ v: d6(), j: withJoker && i === n - 1 });
+  for (let i = 0; i < n; i++) ds.push({ v: d6(), j: i >= n - jokers });
   return ds;
 }
 function rollMax(ds) { // die höchste Punktzahl, die in diesem Wurf steckt
@@ -480,10 +542,10 @@ function rollMax(ds) { // die höchste Punktzahl, die in diesem Wurf steckt
 // wird in 35 % der Fälle einmal neu geworfen – und der neue Wurf gilt, egal wie er ausfällt.
 // Jeder Würfel bleibt zufällig, große Glücksmomente kommen nur etwas seltener.
 const LUCK_DAMP = 0.35;
-function rollDice(n, withJoker) {
-  const ds = rawRoll(n, withJoker);
+function rollDice(n, jokers) {
+  const ds = rawRoll(n, jokers);
   const lucky = rollMax(ds) >= 1000 || (n >= 3 && scoreDice(ds) > 0);
-  return lucky && Math.random() < LUCK_DAMP ? rawRoll(n, withJoker) : ds;
+  return lucky && Math.random() < LUCK_DAMP ? rawRoll(n, jokers) : ds;
 }
 function beginTurn() {
   Object.assign(N, { dice: [], sel: [], kept: [], turnPts: 0, sub: 'start', jk: N.settings.joker });
@@ -497,11 +559,11 @@ function doRoll(sel) {
     if (s <= 0) return;
     N.turnPts += s;
     N.kept.push({ d: picked, s });
-    if (picked.some(d => d.j)) N.jk = false;
+    N.jk = Math.max(0, N.jk - picked.filter(d => d.j).length); // zur Seite gelegte Totenköpfe sind für diese Runde weg
     n = N.dice.length - picked.length;
     if (n === 0) { n = 6; N.jk = N.settings.joker; N.log = `${N.players[N.cur].name} hat alle Würfel gewertet – nochmal alle sechs!`; }
   } else return;
-  N.dice = rollDice(n, N.jk);
+  N.dice = rollDice(n, Math.min(N.jk, n));
   N.rollId++; N.sel = [];
   if (!hasScore(N.dice)) {
     N.sub = 'farkle';
@@ -535,27 +597,49 @@ function startGame() {
   N.starter++;
   beginTurn(); push();
 }
-function removePlayer(id, text, kick) {
+function removePlayer(id, text, quiet) {
   const i = N.players.findIndex(p => p.id === id);
   if (i < 0 || id === myId) return;
   N.players.splice(i, 1);
-  if (kick && !N.kicked.includes(id)) N.kicked.push(id);
   N.log = text || '';
   if (N.phase === 'play') {
     if (N.players.length < 2) { N.phase = 'lobby'; N.log = (text ? text + ' ' : '') + 'Zu wenige Spieler – zurück in der Lobby.'; }
     else if (i < N.cur) N.cur--;
     else if (i === N.cur) { clearTimeout(net.next); N.cur = N.cur % N.players.length; beginTurn(); N.rollId++; }
   }
-  push();
+  if (!quiet) push();
+}
+
+// Rauswurf ohne Sperrliste: Der Tisch zieht unter einen neuen Code um. Wer noch dabei ist, bekommt den
+// neuen Code über den alten Kanal mitgeteilt und wechselt automatisch – der Entfernte bekommt ihn nicht.
+// Mit dem alten Code kommt er nicht mehr rein; schickt der Gastgeber ihm den neuen Link, kann er wieder mitmachen.
+function kickPlayer(id) {
+  const p = N && N.players.find(q => q.id === id);
+  if (!isHost() || !p || id === myId) return;
+  removePlayer(id, `${p.name} wurde entfernt.`, true);
+  const old = net, oldT = ROOT + old.code, nc = newCode(), keep = N;
+  const to = {}; for (const q of keep.players) if (q.id !== myId) to[q.id] = nc;
+  net = null;
+  clearInterval(old.tick); clearInterval(old.netTick); clearTimeout(old.fail); clearTimeout(old.next);
+  const notice = JSON.stringify({ moved: to, sid: keep.sid });
+  for (const c of old.clients) {
+    try { if (c.connected) { c.publish(oldT + '/state', notice, { qos: 1, retain: true }); c.publish(oldT + '/alive', '', { qos: 1, retain: true }); } } catch (e) {}
+  }
+  // Der Umzugshinweis bleibt 10 Minuten stehen (für Mitspieler, die gerade kurz offline sind), dann wird er gelöscht
+  setTimeout(() => {
+    for (const c of old.clients) { try { if (c.connected) c.publish(oldT + '/state', '', { qos: 1, retain: true }); c.end(false); } catch (e) {} }
+  }, 600000);
+  hostLobby(nc, keep);
 }
 
 /* ---------- Gast ---------- */
-function joinLobby(code) {
+// carry: bisheriger Spielstand, damit beim automatischen Codewechsel das Bild stehen bleibt
+function joinLobby(code, carry) {
   if (noLib()) return;
   leave();
   const T = ROOT + code;
-  const me = net = { role: 'guest', code, clients: [], up: false, hostAlive: null, sid: null, v: -1 };
-  msg = 'Verbinde mit der Lobby …';
+  const me = net = { role: 'guest', code, clients: [], up: false, got: false, hostAlive: null, sid: null, v: -1, rtt: 0, pingTs: null };
+  if (carry) { N = carry; msg = 'Neuer Lobby-Code – verbinde …'; } else msg = 'Verbinde mit der Lobby …';
   render();
   me.clients = connectAll(
     // Bricht die Verbindung ab (Neuladen, Bildschirmsperre), gilt man nur als offline – nicht als gegangen
@@ -564,33 +648,49 @@ function joinLobby(code) {
       if (net !== me) return;
       if (t === T + '/alive') {
         me.hostAlive = !!(m && m.on);
-        if (!me.hostAlive) msg = N ? 'Der Gastgeber ist nicht mehr da. Sobald er zurück ist, geht es weiter.' : 'Diese Lobby ist nicht mehr offen.';
+        if (!me.hostAlive) { if (me.got) msg = 'Der Gastgeber ist nicht mehr da. Sobald er zurück ist, geht es weiter.'; }
         else if (/nicht mehr/.test(msg)) { msg = ''; hello(); }
         render();
       } else if (t === T + '/state') {
+        if (m && m.moved && typeof m.moved === 'object') { // Lobby ist nach einem Rauswurf umgezogen
+          const to = m.moved[myId];
+          if (typeof to === 'string' && /^[a-z0-9]{6}$/.test(to)) { joinLobby(to, N); return; }
+          const wasIn = N && N.players.some(p => p.id === myId);
+          leave(wasIn ? 'Der Gastgeber hat dich aus der Lobby entfernt.' : 'Diese Lobby hat einen neuen Code. Lass dir vom Gastgeber den neuen Link schicken.');
+          return;
+        }
         if (!m || !Array.isArray(m.players)) return;
         if (m.sid === me.sid && m.v <= me.v) return; // ältere Kopie vom zweiten Server
-        me.sid = m.sid; me.v = m.v;
+        me.sid = m.sid; me.v = m.v; me.got = true;
         N = cleanState(m);
         clearTimeout(me.fail);
-        if (N.kicked.includes(myId)) { leave('Der Gastgeber hat dich aus der Lobby entfernt.'); return; }
         if (!N.players.some(p => p.id === myId)) {
           if (N.phase !== 'lobby') msg = 'Das Spiel läuft schon – du schaust zu.';
           else if (N.players.length >= N.settings.max) msg = 'Die Lobby ist voll.';
           else { hello(); }
-        } else if (/Verbinde|voll|schaust/.test(msg)) msg = '';
+        } else if (/verbinde|voll|schaust|nicht mehr/i.test(msg)) msg = '';
         render();
+      } else if (t === T + '/pong') { // Antwort auf den eigenen Ping: Hin- und Rückweg zum Gastgeber
+        if (m && m.id === myId && me.pingTs && m.ts === me.pingTs) { me.rtt = Date.now() - m.ts; me.pingTs = null; pings[myId] = me.rtt; paintNet(); }
+      } else if (t === T + '/net') { // Verbindungswerte aller Spieler vom Gastgeber
+        if (m && m.ms && typeof m.ms === 'object') {
+          pings = {}; for (const k in m.ms) pings[clip(k, 24)] = Number(m.ms[k]);
+          if (me.rtt) pings[myId] = me.rtt;
+          paintNet();
+        }
       }
     },
     cl => {
       if (net !== me) return;
-      cl.subscribe([T + '/alive', T + '/state'], { qos: 1 });
+      cl.subscribe([T + '/alive', T + '/state', T + '/pong', T + '/net'], { qos: 1 });
       if (!me.up) { me.up = true; setHash(code); }
       hello();
     });
-  me.ping = setInterval(() => { if (net === me && N && N.players.some(p => p.id === myId)) send({ t: 'ping' }); }, 5000);
+  me.ping = setInterval(() => {
+    if (net === me && N && me.got && N.players.some(p => p.id === myId)) { me.pingTs = Date.now(); send({ t: 'ping', ts: me.pingTs, rtt: me.rtt }); }
+  }, 4000);
   me.fail = setTimeout(() => {
-    if (net === me && !N) setMsg(me.up ? 'Diese Lobby gibt es nicht (mehr). Prüfe den Code oder lass dir einen neuen Link schicken.' : 'Keine Verbindung zum Online-Dienst. Prüfe dein Internet – es wird weiter versucht.');
+    if (net === me && !me.got) setMsg(me.up ? 'Diese Lobby gibt es nicht (mehr). Prüfe den Code oder lass dir einen neuen Link schicken.' : 'Keine Verbindung zum Online-Dienst. Prüfe dein Internet – es wird weiter versucht.');
   }, 9000);
 }
 function send(o) { if (net) pub(ROOT + net.code + '/p', Object.assign({ id: myId, name: myName, aid: rid() }, o)); }
@@ -602,9 +702,8 @@ function cleanState(m) {
   const s = m.settings || {};
   return {
     sid: String(m.sid), v: n(m.v, 1e9), phase: ['lobby', 'play', 'over'].includes(m.phase) ? m.phase : 'lobby',
-    settings: { max: Math.min(16, Math.max(2, n(s.max, 16))), target: n(s.target) || 4000, joker: !!s.joker },
+    settings: { max: Math.min(16, Math.max(2, n(s.max, 16))), target: n(s.target) || 4000, joker: n(s.joker, 3) },
     players: m.players.slice(0, 16).map(p => ({ id: clip(p.id, 24), name: clip(p.name) || 'Spieler', score: n(p.score), on: p.on !== false })),
-    kicked: Array.isArray(m.kicked) ? m.kicked.map(k => clip(k, 24)) : [],
     host: clip(m.host, 24), cur: n(m.cur, 15), dice: Array.isArray(m.dice) ? m.dice.slice(0, 6).map(die) : [],
     sel: Array.isArray(m.sel) ? m.sel.map(Number).filter(i => i >= 0 && i < 6) : [],
     kept: Array.isArray(m.kept) ? m.kept.slice(0, 12).map(k => ({ d: (k.d || []).slice(0, 6).map(die), s: n(k.s) })) : [],
@@ -649,6 +748,25 @@ function render() {
   if (document.activeElement !== $('h-name') && $('h-name').value !== myName) $('h-name').value = myName;
   if (view === 'lobby') renderLobby();
   if (view === 'game') renderGame();
+  paintNet();
+}
+
+// Verbindungsbalken: Platzhalter in der Liste, gefüllt von paintNet (so muss die Liste nicht neu gebaut werden)
+const netSlot = id => `<span class="net" data-net="${esc(id)}"></span>`;
+function paintNet() {
+  if (!N) return;
+  document.querySelectorAll('[data-net]').forEach(el => {
+    const p = N.players.find(q => q.id === el.dataset.net);
+    const v = p && p.on ? pings[p.id] : undefined;
+    const ok = typeof v === 'number' && v > 0;
+    const lv = !ok ? 0 : v <= 100 ? 4 : v <= 200 ? 3 : v <= 400 ? 2 : 1;
+    const txt = ok ? Math.round(v) + ' ms' : '–';
+    const h = `<span class="sig l${lv}" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="ms">${txt}</span>`;
+    if (el.dataset.h === h) return;
+    el.innerHTML = h; el.dataset.h = h;
+    const label = !p || !p.on ? 'Verbindung: offline' : ok ? `Verbindung: ${txt} Ping` : 'Verbindung wird gemessen';
+    el.title = label; el.setAttribute('aria-label', label); el.setAttribute('role', 'img');
+  });
 }
 
 function renderLobby() {
@@ -657,9 +775,10 @@ function renderLobby() {
   const link = location.href.split('#')[0] + '#' + net.code;
   if ($('l-link').value !== link) $('l-link').value = link;
   $('l-count').textContent = `${N.players.length} von ${N.settings.max} Plätzen belegt`;
-  $('l-players').innerHTML = N.players.map(p => `<li><span class="nm">${esc(p.name)}${p.id === myId ? ' (du)' : ''}</span>` +
+  const lh = N.players.map(p => `<li><span class="nm">${p.id === N.host ? CROWN : ''}${esc(p.name)}${p.id === myId ? ' (du)' : ''}</span>${netSlot(p.id)}<span class="sp"></span>` +
     (p.id === N.host ? '<span class="badge">Gastgeber</span>' : '') + (!p.on ? '<span class="badge off">offline</span>' : '') +
     (host && p.id !== myId ? `<button class="kick" data-kick="${esc(p.id)}" aria-label="${esc(p.name)} entfernen">Entfernen</button>` : '') + '</li>').join('');
+  if ($('l-players').dataset.h !== lh) { $('l-players').innerHTML = lh; $('l-players').dataset.h = lh; }
   $('l-msg').textContent = msg || N.log || (N.players.length < 2 ? 'Warte auf Mitspieler – schick ihnen den Link.' : (host ? '' : 'Warte, bis der Gastgeber startet.'));
   $('l-start').classList.toggle('hidden', !host);
   $('l-start').disabled = N.players.length < 2;
@@ -667,7 +786,7 @@ function renderLobby() {
   const mx = $('s-max');
   const opts = []; for (let k = 2; k <= 16; k++) opts.push(`<option value="${k}" ${k < N.players.length ? 'disabled' : ''}>${k} Spieler</option>`);
   const oh = opts.join(''); if (mx.dataset.h !== oh) { mx.innerHTML = oh; mx.dataset.h = oh; }
-  mx.value = String(N.settings.max); $('s-target').value = String(N.settings.target); $('s-joker').checked = N.settings.joker;
+  mx.value = String(N.settings.max); $('s-target').value = String(N.settings.target); $('s-joker').value = String(N.settings.joker);
   for (const id of ['s-max', 's-target', 's-joker']) $(id).disabled = !host;
 }
 
@@ -723,10 +842,11 @@ function renderGame() {
 
   // Punktestand
   const host = isHost();
-  $('g-board').innerHTML = N.players.map((p, i) => `<li class="${i === N.cur && !over ? 'cur' : ''}"><div class="top"><span class="nm">${esc(p.name)}${p.id === myId ? ' (du)' : ''}</span>` +
+  const bh = N.players.map((p, i) => `<li class="${i === N.cur && !over ? 'cur' : ''}"><div class="top"><span class="nm">${p.id === N.host ? CROWN : ''}${esc(p.name)}${p.id === myId ? ' (du)' : ''}</span>${netSlot(p.id)}<span class="sp"></span>` +
     (!p.on ? '<span class="badge off">offline</span>' : '') +
     (host && p.id !== myId ? `<button class="kick" data-kick="${esc(p.id)}" aria-label="${esc(p.name)} entfernen">Entfernen</button>` : '') +
     `<span class="pts">${p.score.toLocaleString('de-DE')}</span></div><div class="bar"><span style="width:${Math.min(100, p.score / N.settings.target * 100)}%"></span></div></li>`).join('');
+  if ($('g-board').dataset.h !== bh) { $('g-board').innerHTML = bh; $('g-board').dataset.h = bh; }
   $('g-msg').textContent = msg;
 
   // Siegerbereich
@@ -766,15 +886,32 @@ $('l-leave').addEventListener('click', () => leave());
 $('g-leave').addEventListener('click', () => leave());
 $('s-max').addEventListener('change', e => hostSet('max', Math.max(N.players.length, +e.target.value)));
 $('s-target').addEventListener('change', e => hostSet('target', +e.target.value));
-$('s-joker').addEventListener('change', e => hostSet('joker', e.target.checked));
+$('s-joker').addEventListener('change', e => hostSet('joker', Math.min(3, Math.max(0, +e.target.value | 0))));
 document.addEventListener('click', e => {
   const k = e.target.closest('[data-kick]');
-  if (k && isHost()) { const p = N.players.find(q => q.id === k.dataset.kick); if (p) removePlayer(p.id, `${p.name} wurde entfernt.`, true); return; }
+  if (k && isHost()) { askKick(k.dataset.kick); return; }
   const d = e.target.closest('#g-dice .die');
   if (d) { toggleDie(+d.dataset.i); return; }
   if (e.target.id === 'o-again' && isHost()) startGame();
   if (e.target.id === 'o-lobby' && isHost()) { N.phase = 'lobby'; N.log = ''; for (const p of N.players) p.score = 0; push(); }
 });
+// Bestätigungsfenster fürs Entfernen
+let kickId = null;
+function askKick(id) {
+  const p = N && N.players.find(q => q.id === id);
+  if (!p) return;
+  kickId = id;
+  $('c-title').textContent = `${p.name} entfernen?`;
+  $('c-text').textContent = `${p.name} fliegt aus dem Spiel. Die Lobby bekommt dafür einen neuen Code – alle anderen werden automatisch mitgenommen, nur ${p.name} kommt mit dem alten Code nicht mehr rein. Überlegst du es dir anders, schick ${p.name} einfach den neuen Link.`;
+  $('confirm').classList.remove('hidden');
+  $('c-no').focus();
+}
+function closeKick() { kickId = null; $('confirm').classList.add('hidden'); }
+$('c-no').addEventListener('click', closeKick);
+$('c-yes').addEventListener('click', () => { const id = kickId; closeKick(); if (id) kickPlayer(id); });
+$('confirm').addEventListener('click', e => { if (e.target.id === 'confirm') closeKick(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && kickId) closeKick(); });
+
 $('g-roll').addEventListener('click', () => doAction('roll'));
 $('g-bank').addEventListener('click', () => doAction('bank'));
 addEventListener('hashchange', fromHash);
