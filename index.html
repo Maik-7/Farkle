@@ -109,7 +109,7 @@ button{font:700 1.0625rem "Alegreya Sans",system-ui,sans-serif;cursor:pointer}
 .die.sel .rz::after{content:"";position:absolute;inset:-.4375rem;border-radius:24%;border:.1875rem solid var(--brass);box-shadow:0 0 1.125rem rgba(226,173,75,.6)}
 .die.can{cursor:pointer}
 .cube{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform 1.05s cubic-bezier(.2,.65,.3,1)}
-.fc{position:absolute;inset:0;border-radius:12%;background:var(--bone);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:14%;gap:2%;-webkit-backface-visibility:hidden;backface-visibility:hidden;
+.fc{position:absolute;inset:0;border-radius:12%;background:var(--bone);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:14%;gap:2%;-webkit-backface-visibility:hidden;backface-visibility:hidden;outline:1px solid transparent;
   box-shadow:inset 0 calc(var(--s,2.5rem) * -.065) 0 rgba(0,0,0,.14),inset 0 calc(var(--s,2.5rem) * .03) 0 rgba(255,255,255,.6)}
 /* Kern: füllt den Würfel innen, damit man an den runden Ecken nicht hindurchsieht */
 .core{position:absolute;inset:1px;background:var(--bone)}
@@ -367,16 +367,29 @@ function throwIn(el, v, i) {
   void cube.offsetWidth; // Startlage übernehmen
   cube.style.transitionDelay = delay + 'ms';
   cube.style.transform = `rotateX(${nx}deg) rotateY(${ny}deg)`;
-  const fx = parseFloat(el.style.left) / 100, fy = parseFloat(el.style.top) / 100;
-  const sx = 0.5 + (Math.random() - 0.5) * 0.6, sy = -0.3 - Math.random() * 0.2; // Abwurf oberhalb des Tisches
+  // Der Würfel fällt von oben auf seinen eigenen Platz (groß = hoch in der Luft) und kommt dabei ein Stück
+  // von der oberen Tischseite. Er bleibt die ganze Zeit innerhalb des Tisches und kreuzt keine anderen Würfel.
+  const fx = parseFloat(el.style.left) / 100, fy = parseFloat(el.style.top) / 100, S0 = 1.5;
+  const lim = DIE_FRAC * S0 * 0.72, clampT = v => Math.min(1 - lim, Math.max(lim, v));
+  // von mehreren möglichen Flugbahnen die nehmen, die am weitesten von den anderen Würfeln wegbleibt
+  const others = [...el.parentNode.children].filter(o => o !== el).map(o => [parseFloat(o.style.left) / 100, parseFloat(o.style.top) / 100]);
+  let sx = fx, sy = fy, best = -1;
+  for (let k = 0; k < 10; k++) {
+    const ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, len = 0.1 + Math.random() * 0.1;
+    const cx = clampT(fx + Math.cos(ang) * len), cy = clampT(fy + Math.sin(ang) * len);
+    let near = 9;
+    for (const [ox, oy] of others) for (const q of [1, 0.66, 0.33]) near = Math.min(near, Math.hypot(fx + (cx - fx) * q - ox, fy + (cy - fy) * q - oy));
+    if (near > best) { best = near; sx = cx; sy = cy; }
+  }
   const dx = (sx - fx) * L, dy = (sy - fy) * L;
   const T = (k, sc) => `translate(${(dx * k).toFixed(1)}px,${(dy * k).toFixed(1)}px) scale(${sc})`;
   dz.animate([
-    { transform: T(1, 1.9), offset: 0, easing: 'cubic-bezier(.45,.05,.7,1)' },
-    { transform: T(0.16, 1), offset: 0.5, easing: 'cubic-bezier(.2,.6,.4,1)' },   // Aufprall
-    { transform: T(0.06, 1.13), offset: 0.66, easing: 'cubic-bezier(.6,0,.8,.5)' }, // Abpraller
-    { transform: T(0, 1), offset: 0.8, easing: 'ease-out' },                        // liegt
-    { transform: T(0, 1), offset: 1 }
+    { transform: T(1, S0), opacity: 0, offset: 0, easing: 'cubic-bezier(.45,.05,.7,1)' },
+    { opacity: 1, offset: 0.14 },
+    { transform: T(0.12, 1), opacity: 1, offset: 0.5, easing: 'cubic-bezier(.2,.6,.4,1)' }, // Aufprall
+    { transform: T(0.04, 1.1), offset: 0.66, easing: 'cubic-bezier(.6,0,.8,.5)' },          // Abpraller
+    { transform: T(0, 1), offset: 0.8, easing: 'ease-out' },                                 // liegt
+    { transform: T(0, 1), opacity: 1, offset: 1 }
   ], { duration: dur, delay, fill: 'backwards' });
   const r = parseFloat(rz.style.getPropertyValue('--r')) || 0, spinZ = (Math.random() < 0.5 ? -1 : 1) * (180 + Math.random() * 270);
   rz.animate([
@@ -886,7 +899,7 @@ function makeSynth(sr) {
     // Münze fällt auf den Tisch und klingt nach
     coin: () => { const f0 = rnd(1700, 2700), tb = rnd(.15, .25); return norm(click(modal([1, 1.58, 2.27, 2.85, 3.62, 4.4].map((r, i) => [f0 * r * rnd(.99, 1.01), [1, .7, .55, .4, .25, .15][i], tb * [1, .85, .7, .55, .45, .35][i]]), .8), .45, 5500, 1)); },
     // kleine Handglocke („Du bist dran“)
-    bell: () => { const f0 = rnd(1035, 1055); return norm(click(modal([.5, 1, 1.19, 1.5, 2, 2.5, 2.98].map((r, i) => [f0 * r, [.25, 1, .45, .3, .4, .18, .12][i], [.9, .8, .6, .48, .38, .28, .2][i]]), 1), .15, 4000, 1)); },
+    bell: () => { const f0 = rnd(1035, 1055); return norm(click(modal([.5, 1, 1.19, 1.5, 2, 2.5, 2.98].map((r, i) => [f0 * r, [.25, 1, .45, .3, .4, .18, .12][i], [.9, .8, .6, .48, .38, .28, .2][i]]), 1), .1, 3500, 1)); },
     // Rahmentrommel: tiefer Schlag in die Mitte und heller Fingerschlag am Rand
     dum: () => norm(biquad(click(modal([[rnd(66, 74), .8, .17], [rnd(108, 118), .4, .09], [rnd(148, 162), .3, .06], [rnd(192, 208), .2, .04], [rnd(238, 258), .12, .03]], .6), .25, 600, 4), 'lp', 1500)),
     tek: () => norm(biquad(click(modal([[rnd(310, 350), .4, .03], [rnd(680, 780), .3, .015], [rnd(1250, 1400), .12, .008]], .12), .5, 2400, 1.5), 'lp', 4000))
@@ -920,9 +933,33 @@ function makeSynth(sr) {
     const a = string(f, t60, bright, rnd(0.12, 0.2), len), b = string(f * Math.pow(2, rnd(1.5, 3) / 1200), t60 * 0.95, bright, rnd(0.12, 0.2), len);
     const off = Math.round(rnd(0.002, 0.004) * sr), x = new Float32Array(len);
     for (let i = 0; i < len; i++) x[i] = a[i] + (i >= off ? b[i - off] * 0.8 : 0);
-    biquad(x, 'hp', 70); biquad(x, 'peak', 115, 1.4, 5); biquad(x, 'peak', 260, 1.2, 3); biquad(x, 'hs', 2500, 0.7, -7); biquad(x, 'lp', 6500);
+    biquad(x, 'hp', 70); biquad(x, 'peak', 115, 1.4, 5); biquad(x, 'peak', 260, 1.2, 3); biquad(x, 'hs', 2200, 0.7, -9); biquad(x, 'lp', 5200);
+    const atk = Math.ceil(0.003 * sr); for (let i = 0; i < atk; i++) x[i] *= i / atk; // weicher Anschlag, sticht nicht
     const fade = Math.ceil(0.1 * sr); for (let i = 0; i < fade; i++) x[len - 1 - i] *= i / fade;
     norm(x); c.push(x); return x;
+  }
+
+  // ---- Holzflöte: weicher Grundton mit wenig Obertönen, Luftgeräusch, kurzer Anblas-Hauch und spätes Vibrato
+  const flutes = {};
+  function flute(f, dur) {
+    const key = Math.round(f * 10) + ':' + Math.round(dur * 100);
+    if (flutes[key]) return flutes[key];
+    const rel = 0.1, att = 0.05, len = Math.ceil((dur + rel + 0.02) * sr), x = new Float32Array(len), air = new Float32Array(len);
+    const vibR = rnd(4.6, 5.3), sv = 1 - 0.1 * Math.max(0, dur - att) / Math.max(dur, 0.1);
+    let ph = 0;
+    for (let n = 0; n < len; n++) {
+      const t = n / sr;
+      const vib = t > 0.15 ? 0.004 * Math.min(1, (t - 0.15) / 0.25) * Math.sin(TAU * vibR * t) : 0, scoop = t < 0.05 ? -0.005 * (1 - t / 0.05) : 0;
+      ph += f * (1 + vib + scoop) / sr;
+      const s = Math.sin(TAU * ph) + 0.14 * Math.sin(2 * TAU * ph) + 0.06 * Math.sin(3 * TAU * ph) + 0.02 * Math.sin(4 * TAU * ph);
+      const env = t < att ? Math.sin(Math.PI / 2 * t / att) : t < dur ? 1 - 0.1 * (t - att) / Math.max(dur, 0.1) : sv * Math.max(0, 1 - (t - dur) / rel);
+      x[n] = s * env;
+      air[n] = (Math.random() * 2 - 1) * (env * 0.5 + (t < 0.035 ? 1.3 * (1 - t / 0.035) : 0));
+    }
+    biquad(air, 'bp', f * 2, 1.1);
+    for (let n = 0; n < len; n++) x[n] += air[n] * 0.1;
+    biquad(x, 'lp', 4200);
+    return (flutes[key] = norm(x));
   }
 
   // ---- Mischpult für ein Ereignis (Stereo); wird so lang, wie der letzte Klang ausklingt
@@ -982,7 +1019,7 @@ function makeSynth(sr) {
       return [m, .22];
     },
     hot() { const m = Mix(2); notes(m, [62, 66, 69, 74], .45, .34, 0, .07, -.2, .13); return [m, .25]; },
-    turn() { const m = Mix(1.8); const b = v('bell', 4); m.add(b, 0, .28, .1); m.add(b, .17, .18, .1); return [m, .2]; },
+    turn() { const m = Mix(1.8); const b = v('bell', 4); m.add(b, 0, .25, .1); m.add(b, .17, .16, .1); return [m, .2]; },
     join() { const m = Mix(.8); m.add(v('knock', 4), 0, .6, -.1); m.add(v('knock', 4), .15, .45, -.1); return [m, .1]; },
     leave() { const m = Mix(2); m.add(pluck(hz(57), .28), 0, .3); m.add(pluck(hz(52), .28), .18, .28); return [m, .25]; },
     start() { const m = Mix(2.6); notes(m, [50, 57, 62, 66, 69], .4, .3, 0, .024, -.3, .15); return [m, .28]; },
@@ -993,18 +1030,23 @@ function makeSynth(sr) {
       return [m, .3];
     }
   };
-  return { R, v, pluck, hz };
+  return { R, v, pluck, flute, hz };
 }
 
-// ---- Hintergrundmusik: eigene Melodie in D-dorisch im 6/8-Takt, Laute + Basslaute + Bordun + Rahmentrommel
+// ---- Hintergrundmusik: eigene Melodie in D-dorisch im 6/8-Takt
+// Laute, Holzflöte, Basslaute, leiser Bordun und Rahmentrommel. Vier Teile à 8 Takte, dann von vorn (ca. 38 s):
+// 1) Laute spielt die Melodie  2) Flöte übernimmt, Laute zupft Akkorde  3) Teil B: Flöte + Laute eine Oktave tiefer
+// 4) Teil B: Laute führt, Flöte hält lange Töne darunter
 function makeMusic(ctx, out, syn) {
   const BAR = 1.2, E = BAR / 6, hz = syn.hz, rnd = (a, b) => a + Math.random() * (b - a);
   const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, midi = s => 12 * (+s.slice(-1) + 1) + NOTE[s[0]];
-  const A = [['A4:2 D5:1 D5:2 E5:1', 'Dm'], ['F5:2 E5:1 D5:2 C5:1', 'C'], ['D5:1 C5:1 A4:1 F4:2 G4:1', 'Dm'], ['A4:2 G4:1 E4:3', 'Am'],
-    ['A4:2 D5:1 D5:2 E5:1', 'Dm'], ['F5:2 G5:1 E5:2 C5:1', 'C'], ['D5:1 B4:1 G4:1 B4:2 A4:1', 'G'], ['A4:1 F4:1 E4:1 D4:3', 'Dm']];
-  const B = [['F5:3 E5:2 D5:1', 'F'], ['C5:3 G4:2 C5:1', 'C'], ['D5:2 E5:1 F5:2 D5:1', 'Dm'], ['E5:3 A4:3', 'Am'],
-    ['F5:3 G5:2 F5:1', 'F'], ['E5:2 D5:1 C5:2 E5:1', 'C'], ['D5:2 B4:1 G4:2 B4:1', 'G'], ['A4:1 G4:1 E4:1 D4:3', 'Dm']];
-  const CH = { Dm: [50, 57], C: [48, 55], Am: [45, 52], G: [43, 50], F: [41, 48] };
+  const A = [['D4:1 F4:1 A4:1 D5:2 C5:1', 'Dm'], ['A4:2 G4:1 F4:2 A4:1', 'F'], ['G4:1 E4:1 C4:1 E4:2 G4:1', 'C'], ['F4:2 E4:1 D4:3', 'Dm'],
+    ['D5:2 E5:1 F5:2 E5:1', 'Dm'], ['D5:1 C5:1 A4:1 E5:3', 'Am'], ['D5:2 B4:1 G4:1 A4:1 B4:1', 'G'], ['A4:2 E4:1 D4:3', 'Dm']];
+  const B = [['E5:3 G5:2 E5:1', 'C'], ['F5:2 E5:1 C5:3', 'F'], ['C5:2 B4:1 A4:2 C5:1', 'Am'], ['D5:3 A4:3', 'Dm'],
+    ['E5:2 F5:1 G5:2 E5:1', 'C'], ['F5:1 E5:1 D5:1 C5:2 A4:1', 'F'], ['B4:2 C5:1 D5:2 G4:1', 'G'], ['A4:4 G4:1 E4:1', 'Am']];
+  const BASS = { Dm: [50, 57], F: [41, 48], C: [48, 55], Am: [45, 52], G: [43, 50] };
+  const ARP = { Dm: [50, 57, 62, 65], F: [53, 57, 60, 65], C: [48, 55, 60, 64], Am: [45, 52, 57, 60], G: [43, 50, 55, 59] };
+  const HOLD = { C: 67, F: 69, Am: 72, Dm: 69, G: 71 };
   const bufs = new WeakMap();
   const ab = x => { let b = bufs.get(x); if (!b) { b = ctx.createBuffer(1, x.length, ctx.sampleRate); b.getChannelData(0).set(x); bufs.set(x, b); } return b; };
   function play(x, t, g, pan) {
@@ -1013,32 +1055,41 @@ function makeMusic(ctx, out, syn) {
     s.start(Math.max(t, ctx.currentTime));
   }
   const h = () => rnd(-.006, .006);
-  const mel = (k, t, g) => play(syn.pluck(hz(k), .32, 1), t + h(), g * rnd(.9, 1.06), .15);
-  const bass = (k, t, g) => play(syn.pluck(hz(k), .22, 1), t + h(), g, -.25);
+  const lute = (k, t, g, b = .22, pan = .1) => play(syn.pluck(hz(k), b, 1), t + h(), g * rnd(.92, 1.05), pan);
+  const flute = (k, t, d, g) => play(syn.flute(hz(k), Math.max(.15, d - .02)), t + h() * .5, g, .25);
+  const bass = (k, t, g) => play(syn.pluck(hz(k), .18, 1), t + h(), g, -.25);
   const drum = (name, t, g) => play(syn.v(name, 4), t + h() * .5, g * rnd(.9, 1.08), 0);
   function bar(t, i) {
-    if (i < 0) { drum('dum', t, .4); drum('dum', t + 3 * E, .28); return; } // Einleitung: nur Trommel und Bordun
-    const [line, ch] = (i < 16 ? A : B)[i % 8], end = i % 8 === 7, calm = i < 8;
+    if (i < 0) { drum('dum', t, .36); drum('dum', t + 3 * E, .25); return; } // Einleitung: nur Trommel und Bordun
+    const secB = i >= 16, part = i >> 3, [line, ch] = (secB ? B : A)[i % 8], end = i % 8 === 7;
     let pos = 0;
-    for (const tok of line.split(' ')) { const [n, d] = tok.split(':'); mel(midi(n), t + pos * E, pos % 3 === 0 ? .34 : .27); pos += +d; }
-    const [r, f] = CH[ch];
-    if (i < 16) { bass(r, t, .26); bass(f, t + 3 * E, .2); }
-    else { bass(r, t, .26); bass(f, t + 2 * E, .15); bass(r + 12, t + 3 * E, .19); bass(f, t + 5 * E, .14); }
-    drum('dum', t, .5); drum('dum', t + 3 * E, .34);
-    if (!calm) { if (end) { drum('tek', t + 4 * E, .18); drum('tek', t + 5 * E, .24); } else { drum('tek', t + 2 * E, .2); drum('tek', t + 5 * E, .22); if (i >= 16) drum('tek', t + 4 * E, .1); } }
+    for (const tok of line.split(' ')) {
+      const [n, d] = tok.split(':'), k = midi(n), when = t + pos * E, acc = pos % 3 === 0 ? 1 : .82;
+      if (part === 0 || part === 3) lute(k, when, .3 * acc);
+      if (part === 1 || part === 2) flute(k, when, +d * E, .18 * acc);
+      if (part === 2) lute(k - 12, when, .19 * acc, .2, -.05);
+      pos += +d;
+    }
+    if (part === 3) flute(HOLD[ch], t, BAR * .96, .11);
+    const [r, f] = BASS[ch];
+    if (part === 1) [0, 1, 2, 3, 2, 1].forEach((j, n) => lute(ARP[ch][j], t + n * E, n ? .12 : .16, .2, -.2)); // gezupfte Akkorde
+    else if (!secB) { bass(r, t, .22); bass(f, t + 3 * E, .17); }
+    else { bass(r, t, .22); bass(f, t + 2 * E, .13); bass(r + 12, t + 3 * E, .16); bass(f, t + 5 * E, .12); }
+    drum('dum', t, .45); drum('dum', t + 3 * E, .3);
+    if (part > 0) { if (end) { drum('tek', t + 4 * E, .16); drum('tek', t + 5 * E, .22); } else { drum('tek', t + 2 * E, .18); drum('tek', t + 5 * E, .2); if (secB) drum('tek', t + 4 * E, .09); } }
   }
-  // Bordun: tiefer Dauerton wie bei Dudelsack oder Drehleier (D und A), atmet leicht
+  // Bordun: leiser, dunkler Dauerton (D und A) wie bei Dudelsack oder Drehleier, atmet leicht
   let drone = null;
   function wave(f0) {
-    const H = Math.min(40, Math.floor(2400 / f0)), re = new Float32Array(H + 1), im = new Float32Array(H + 1);
-    for (let k = 1; k <= H; k++) { const f = f0 * k; im[k] = Math.pow(k, -0.8) / (1 + Math.pow(f / 800, 2)) * (1 + 2 * Math.exp(-Math.pow((f - 1000) / 260, 2))) * (k % 2 ? 1 : 0.55); }
+    const H = Math.min(30, Math.floor(1600 / f0)), re = new Float32Array(H + 1), im = new Float32Array(H + 1);
+    for (let k = 1; k <= H; k++) { const f = f0 * k; im[k] = Math.pow(k, -1) / (1 + Math.pow(f / 600, 2)) * (1 + 0.6 * Math.exp(-Math.pow((f - 900) / 250, 2))) * (k % 2 ? 1 : 0.6); }
     return ctx.createPeriodicWave(re, im);
   }
   function startDrone(t) {
-    const g = ctx.createGain(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800; lp.Q.value = 0.5;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.07, t + 3); g.connect(lp); lp.connect(out);
-    const osc = [[hz(38), 1, 0], [hz(45), .6, 0], [hz(50), .3, 5]].map(([f, a, c]) => { const o = ctx.createOscillator(), vg = ctx.createGain(); o.setPeriodicWave(wave(f)); o.frequency.value = f; o.detune.value = c; vg.gain.value = a; o.connect(vg); vg.connect(g); o.start(t); return o; });
-    const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.21; lg.gain.value = 0.01; lfo.connect(lg); lg.connect(g.gain); lfo.start(t); osc.push(lfo);
+    const g = ctx.createGain(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1000; lp.Q.value = 0.5;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.035, t + 4); g.connect(lp); lp.connect(out);
+    const osc = [[hz(38), 1], [hz(45), .5]].map(([f, a]) => { const o = ctx.createOscillator(), vg = ctx.createGain(); o.setPeriodicWave(wave(f)); o.frequency.value = f; vg.gain.value = a; o.connect(vg); vg.connect(g); o.start(t); return o; });
+    const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.19; lg.gain.value = 0.006; lfo.connect(lg); lg.connect(g.gain); lfo.start(t); osc.push(lfo);
     drone = { g, osc };
   }
   let next = 0, idx = -2;
@@ -1080,7 +1131,7 @@ const SFX = (() => {
   function musicStart() {
     if (mus || !musicOn || document.hidden || !ensure()) return;
     const t = ctx.currentTime + 0.15;
-    musBus = ctx.createGain(); musBus.gain.setValueAtTime(0, t); musBus.gain.linearRampToValueAtTime(0.5, t + 2.5); musBus.connect(master);
+    musBus = ctx.createGain(); musBus.gain.setValueAtTime(0, t); musBus.gain.linearRampToValueAtTime(0.35, t + 2.5); musBus.connect(master);
     const send = ctx.createGain(); send.gain.value = 0.3; musBus.connect(send); send.connect(verb);
     mus = makeMusic(ctx, musBus, syn); mus.start(t); mus.fill(t + 1.5);
     musTimer = setInterval(() => { if (mus) mus.fill(ctx.currentTime + 1.5); }, 250);
@@ -1106,7 +1157,7 @@ const SFX = (() => {
     debug: {
       render(name, ...a) { ensure(); const [mix, wet] = syn.R[name](...a), m = mix.done(); return { L: m.L, R: m.R, sr: ctx.sampleRate, wet }; },
       async music(sec) {
-        ensure(); const off = new OfflineAudioContext(2, Math.ceil(sec * ctx.sampleRate), ctx.sampleRate), g = off.createGain(); g.gain.value = 0.5; g.connect(off.destination);
+        ensure(); const off = new OfflineAudioContext(2, Math.ceil(sec * ctx.sampleRate), ctx.sampleRate), g = off.createGain(); g.gain.value = 0.35; g.connect(off.destination);
         const m = makeMusic(off, g, syn); m.start(0); m.fill(sec); const b = await off.startRendering(); return { L: b.getChannelData(0), R: b.getChannelData(1), sr: b.sampleRate };
       }
     }
