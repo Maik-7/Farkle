@@ -139,6 +139,8 @@ select{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sp{flex:1}
 .badge{font-size:.8125rem;font-weight:700;border-radius:999px;padding:.125rem .625rem;background:rgba(226,173,75,.2);color:var(--brass);white-space:nowrap}
 .badge.off{background:rgba(255,138,122,.16);color:var(--bad)}
+.badge.gift{background:rgba(146,98,196,.3);color:#efdcff;animation:gpulse 1.6s ease-in-out 3}
+@keyframes gpulse{50%{box-shadow:0 0 0 .25rem rgba(186,140,236,.35)}}
 .kick{appearance:none;border:0;background:transparent;color:var(--bad);min-height:2.75rem;padding:0 .625rem;border-radius:.625rem;font-size:.9375rem}
 .kick:hover{background:rgba(255,138,122,.12)}
 .kick.ico{padding:0;width:2.25rem;min-height:2.25rem;display:grid;place-items:center;flex:none}
@@ -1148,7 +1150,7 @@ const HON_KING = 13, HON_FILL = 14;
 // Großer Moment: seltene Würfe, die gesichert wurden
 const BIG = { six: 'Sechs Gleiche!', street: 'Große Straße!', five: 'Fünf Gleiche!', huge: 'Riesenzug!' };
 // Zeitlimit (Sekunden) für einen Zug bis alle sechs gewertet sind, und für die Auswahl gezinkter Würfel
-const TURN_S = [0, 8, 15, 30], DRAFT_S = [60, 12, 20, 30];
+const TURN_S = [0, 8, 15, 30], DRAFT_S = [0, 12, 20, 30]; // Sekunden; 0 = kein Zeitlimit
 
 /* ================= Gezinkte Würfel ================= */
 // Vier Farben; c = Kategorie-Farbe (Schrift, Rand), sw = gebeiztes Holz, sc = dunkles Hirnholz innen
@@ -1172,7 +1174,7 @@ const SPEC = [
   { n: 'Schubser', s: 'Schubser', cat: 2, ic: '👉', d: 'Beim ersten Wurf deines Zugs darfst du einen anderen Würfel um 1 weiterdrehen – nach oben oder nach unten.' },
   { n: 'Straßenbauer', s: 'Straße', cat: 2, ic: '🧱', f: [2, 3, 4, 5, 2, 5], d: 'Ideal für Straßen: 2, 3, 4, 5, 2, 5.' },
   { n: 'Dieb', s: 'Dieb', cat: 3, ic: '🗡️', d: 'Für jede 6, die du in einem Zug zur Seite legst und sicherst, nimmst du dem Führenden 100 Punkte weg.' },
-  { n: 'Geschenk', s: 'Geschenk', cat: 3, ic: '🎁', d: 'Nach deinem Zug bekommt der Nächste – im Team-Modus dein nächster Teamkollege – für seinen ersten Wurf einen 7. Würfel.' },
+  { n: 'Geschenk', s: 'Geschenk', cat: 3, ic: '🎁', d: 'Nach jedem deiner Züge bekommt ein zufälliger Spieler am Tisch – das kannst auch du selbst sein – für seinen nächsten ersten Wurf einen 7. Würfel.' },
   { n: 'Spiegel', s: 'Spiegel', cat: 3, ic: '🔁', d: 'Kopiert zu Beginn jedes deiner Züge die Fähigkeit eines zufälligen anderen gezinkten Würfels.' },
   { n: 'Zufallswürfel', s: 'Zufall', cat: 3, ic: '🎰', d: 'Bekommt zu Beginn jedes deiner Züge neue, zufällige Seiten – z. B. 1, 1, 2, 2, 3, 3 oder 4, 4, 4, 5, 5, 1.' }];
 const [HR, AON, GIER, G1, ANKER, SCHILD, MINI, SPAR, JOKER, ZWIL, SCHUB, STRA, DIEB, GESCH, SPIEG, ZUF] = SPEC.map((_, i) => i);
@@ -1462,7 +1464,7 @@ function hostLobby(code, keep) {
   me.tick = setInterval(() => hostTick(me), 3000);
   me.netTick = setInterval(() => hostNet(me), 4000);
   if (N.phase === 'play' && N.sub === 'farkle') me.next = setTimeout(nextTurn, 2600);
-  if (N.phase === 'draft') { N.dt = Date.now(); N.dl = Date.now() + DRAFT_S[N.settings.time | 0] * 1000; }
+  if (N.phase === 'draft') { N.dt = Date.now(); N.tmax = DRAFT_S[N.settings.time | 0] * 1000; N.dl = N.tmax ? Date.now() + N.tmax : 0; }
   botKick();
   armClock();
 }
@@ -1533,7 +1535,6 @@ function hostTick(me) {
   if (N.phase === 'draft') {
     const d = drafter(), wait = Date.now() - (N.dt || 0);
     if (d && !d.bot && d.id !== myId && (!d.on || Date.now() - d.seen > 15000) && wait > 8000) { autoDraft(); return; }
-    if (d && !d.bot && !N.dl && wait > 60000) { autoDraft(); return; } // ohne Sanduhr: nach einer Minute wählt das Spiel
   }
   if (changed) push();
   botKick(); // falls ein Bot-Zug hängen geblieben ist (z. B. nach dem Neuladen)
@@ -1620,7 +1621,9 @@ function beginTurn() {
   const ld = p.ld || [];
   if (ld.includes(SPIEG)) { const o = SPEC.map((_, i) => i).filter(i => i !== SPIEG); N.mir = o[Math.random() * o.length | 0]; } // Spiegel: diesen Zug wie …
   if (ld.includes(ZUF) || N.mir === ZUF) N.zf = Array.from({ length: 6 }, d6).sort((a, b) => a - b); // Zufallswürfel: neue Seiten
-  if (N.gift && N.gift === p.id) { N.left.push(-1); N.gifted = 1; N.gift = ''; } // Geschenk: ein 7. Würfel für den ersten Wurf
+  if (!Array.isArray(N.gift)) N.gift = [];
+  const gi = N.gift.indexOf(p.id);
+  if (gi >= 0) { N.left.push(-1); N.gifted = 1; N.gift.splice(gi, 1); } // Geschenk: ein 7. Würfel für den ersten Wurf
 }
 function rollLeft() {
   if (!ldOn()) return rollDice(N.left.length, Math.min(N.jk, N.left.length));
@@ -1747,15 +1750,13 @@ function bankCalc(picked) {
   }
   return { pot, steal, total: pot + steal + (N.safe | 0), notes };
 }
-function giftTo(p) { // Geschenk: der Nächste – im Team-Modus der nächste aus dem eigenen Team
-  const L = N.players.length, i = N.players.indexOf(p);
-  for (let k = 1; k < L; k++) { const q = N.players[(i + k) % L]; if (!isTeam() || q.team === p.team) return q.id; }
-  return '';
-}
-function endGift(p) {
+function endGift(p) { // Geschenk: ein ganz zufälliger Spieler am Tisch (auch man selbst) bekommt für seinen nächsten ersten Wurf einen 7. Würfel
   if (!hasAb(GESCH)) return;
-  const q = N.players.find(x => x.id === giftTo(p));
-  if (q) { N.gift = q.id; N.log += ` ${SPEC[GESCH].ic} ${pname(q)} bekommt einen 7. Würfel.`; }
+  const q = N.players[Math.random() * N.players.length | 0];
+  if (!q) return;
+  if (!Array.isArray(N.gift)) N.gift = [];
+  if (!N.gift.includes(q.id)) N.gift.push(q.id);
+  N.log += ` ${SPEC[GESCH].ic} Das Geschenk geht an ${q === p ? pname(q) + ' selbst' : pname(q)}: ein 7. Würfel für den nächsten Zug!`;
 }
 function finish(p) {
   const team = isTeam();
@@ -1884,7 +1885,7 @@ function startGame() {
     N.players = order;
   }
   Object.assign(N, { phase: 'play', winner: null, wteam: -1, log: '', cur: N.starter % N.players.length, rollId: N.rollId + 1,
-    gift: '', taunt: null, endq: null, gid: (N.gid | 0) + 1, pool: [], dord: [], dp: 0, dice: [], sel: [], kept: [], turnPts: 0 });
+    gift: [], taunt: null, endq: null, gid: (N.gid | 0) + 1, pool: [], dord: [], dp: 0, dice: [], sel: [], kept: [], turnPts: 0 });
   N.starter++;
   if (ldOn()) { // gezinkte Würfel: erst sucht sich reihum jeder welche aus
     const L = N.players.length, per = L <= 8 ? 2 : 1, all = SPEC.map((_, i) => i);
@@ -1893,7 +1894,7 @@ function startGame() {
     const order = N.players.map((_, i) => N.players[(N.cur + i) % L].id);
     N.dord = per === 2 ? [...order, ...order.slice().reverse()] : order; // zweite Runde rückwärts, das ist fairer
     N.dp = 0; N.dt = Date.now(); N.phase = 'draft';
-    N.tmax = DRAFT_S[N.settings.time | 0] * 1000; N.dl = Date.now() + N.tmax;
+    N.tmax = DRAFT_S[N.settings.time | 0] * 1000; N.dl = N.tmax ? Date.now() + N.tmax : 0; // ohne Zeitlimit wartet das Spiel
     N.log = 'Gezinkte Würfel: Reihum sucht sich jeder einen aus.';
     push(); return;
   }
@@ -1907,13 +1908,13 @@ function doDraft(id, k) {
   N.pool = N.pool.filter(x => x !== k);
   p.ld = [...(p.ld || []), k];
   N.log = `${pname(p)} nimmt ${SPEC[k].ic} ${SPEC[k].n}.`;
-  N.dp++; N.dt = Date.now(); N.tmax = DRAFT_S[N.settings.time | 0] * 1000; N.dl = Date.now() + N.tmax;
+  N.dp++; N.dt = Date.now(); N.tmax = DRAFT_S[N.settings.time | 0] * 1000; N.dl = N.tmax ? Date.now() + N.tmax : 0;
   while (N.dp < N.dord.length && !N.players.some(q => q.id === N.dord[N.dp])) N.dp++;
   if (N.dp >= N.dord.length || !N.pool.length) { N.phase = 'play'; N.log += ' Los geht’s!'; beginTurn(); N.rollId++; }
   push();
 }
 function draftPick(p) { // was ein Bot nimmt (oder wer zu lange braucht)
-  const val = t => t === GESCH ? (isTeam() ? 7 : 1) : SPEC_VAL[t];
+  const val = t => t === GESCH ? (isTeam() ? 2 : 1) : SPEC_VAL[t]; // das Geschenk landet bei irgendwem, oft beim Gegner
   if (!p.bot || p.bot === 'easy') return N.pool[Math.random() * N.pool.length | 0];
   const noise = p.bot === 'medium' ? 3 : 0.5;
   let best = N.pool[0], bv = -1e9;
@@ -1923,7 +1924,7 @@ function draftPick(p) { // was ein Bot nimmt (oder wer zu lange braucht)
 function autoDraft() { const p = drafter(); if (p && N.pool.length) doDraft(p.id, draftPick(p)); }
 function toLobby(text) {
   clearTimeout(net.next); clearTimeout(net.clock); clearTimeout(net.botT); net.botKey = '';
-  Object.assign(N, { phase: 'lobby', log: text || '', winner: null, wteam: -1, tpts: [0, 0, 0, 0], pool: [], dord: [], dp: 0, dice: [], sel: [], kept: [], taunt: null, endq: null, gift: '',
+  Object.assign(N, { phase: 'lobby', log: text || '', winner: null, wteam: -1, tpts: [0, 0, 0, 0], pool: [], dord: [], dp: 0, dice: [], sel: [], kept: [], taunt: null, endq: null, gift: [],
     sub: 'start', turnPts: 0, ap: '', dl: 0, hon: null });
   for (const p of N.players) { p.score = 0; p.ld = []; }
   balance(); push();
@@ -2230,7 +2231,7 @@ function cleanState(m) {
     dord: Array.isArray(m.dord) ? m.dord.slice(0, 40).map(x => clip(x, 24)) : [], dp: n(m.dp, 40),
     mir: typ(m.mir), zf: Array.isArray(m.zf) && m.zf.length === 6 ? m.zf.map(v => Math.min(6, Math.max(1, n(v, 6)))) : [],
     safe: n(m.safe), aon: m.aon ? 1 : 0, shUsed: m.shUsed ? 1 : 0, must: m.must ? 1 : 0, nudge: n(m.nudge, 3), setN: n(m.setN, 99), six: n(m.six, 99),
-    gifted: m.gifted ? 1 : 0, gift: clip(m.gift, 24), mod: n(m.mod, 1e6), rolls: n(m.rolls, 1e6),
+    gifted: m.gifted ? 1 : 0, gift: Array.isArray(m.gift) ? [...new Set(m.gift.slice(0, 16).map(x => clip(x, 24)).filter(Boolean))] : [], mod: n(m.mod, 1e6), rolls: n(m.rolls, 1e6),
     // Hohn, Sprüche am Ende, Chat
     taunt: m.taunt && typeof m.taunt === 'object' ? { id: clip(m.taunt.id, 24), q: Math.min(TAUNTS.length - 1, n(m.taunt.q, 99)), k: n(m.taunt.k, 1e9) } : null,
     endq: Array.isArray(m.endq) ? [n(m.endq[0], 99), n(m.endq[1], 99)] : null, gid: n(m.gid, 1e9),
@@ -2952,14 +2953,16 @@ const VOICE = (() => {
   if (ss.addEventListener) ss.addEventListener('voiceschanged', pickV); else ss.onvoiceschanged = pickV;
   return {
     unlock() { if (unlocked) return; unlocked = true; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; ss.speak(u); } catch (e) {} }, // iPhone/iPad: erst nach einer Berührung erlaubt
-    say(text, seed) {
+    say(parts) { // parts: [[Text, Tonhöhe], …] – wird nacheinander gesprochen
       if (!SFX.on || !SFX.sfxVol || document.hidden) return;
       try {
         ss.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = 'de-DE'; if (voice) u.voice = voice;
-        u.volume = Math.min(1, SFX.sfxVol / 100); u.rate = 1.05; u.pitch = 0.75 + hash01(seed | 0) * 0.5; // jede Stimme etwas anders
-        ss.speak(u);
+        for (const [text, pitch] of parts) {
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = 'de-DE'; if (voice) u.voice = voice;
+          u.volume = Math.min(1, SFX.sfxVol / 100); u.rate = 1.05; u.pitch = pitch;
+          ss.speak(u);
+        }
       } catch (e) {}
     }
   };
@@ -3434,10 +3437,17 @@ function renderGame() {
     bubK.f = N.sid + ':' + bKey;
     bubs[cp.id] = { kind: 'curse', head: 'Sakra!', text: CURSES[N.curse] || CURSES[0], t0: now + land * 1000, dur: 7500 };
     // Vorlesen (Einstellung des Gastgebers): an = alle hören den Spruch, aus = niemand
-    if (N.settings.voice) { const tx = 'Sakra! ' + (CURSES[N.curse] || CURSES[0]), sd = N.rollId; later(() => VOICE.say(tx, sd), land * 1000 + 250); }
-    if (N.taunt && N.taunt.k === N.rollId && N.players.some(p => p.id === N.taunt.id)) {
-      bubs[N.taunt.id] = { kind: 'taunt', head: ['Ha!', 'Hehe!', 'Pah!', 'Hoho!'][N.taunt.q % 4], text: (TAUNTS[N.taunt.q] || TAUNTS[0]).replace(/\{n\}/g, pname(cp)), t0: now + land * 1000 + 1800, dur: 6500 };
+    // Jeder Spieler hat seine eigene Stimmlage; der Hohn kommt gleich nach dem Sakra-Spruch
+    const pitchOf = id => 0.75 + hash01([...String(id)].reduce((a, ch) => Math.imul(a, 31) + ch.charCodeAt(0) | 0, 7)) * 0.5;
+    const said = [['Sakra! ' + (CURSES[N.curse] || CURSES[0]), pitchOf(cp.id)]];
+    const tq = N.taunt && N.taunt.k === N.rollId ? N.players.find(p => p.id === N.taunt.id) : null;
+    if (tq) {
+      const head = ['Ha!', 'Hehe!', 'Pah!', 'Hoho!'][N.taunt.q % 4], line = TAUNTS[N.taunt.q] || TAUNTS[0];
+      bubs[tq.id] = { kind: 'taunt', head, text: line.replace(/\{n\}/g, pname(cp)), t0: now + land * 1000 + 1800, dur: 6500 };
+      let tp = pitchOf(tq.id); if (Math.abs(tp - said[0][1]) < 0.15) tp = said[0][1] >= 1 ? said[0][1] - 0.25 : said[0][1] + 0.25;
+      said.push([head + ' ' + line.replace(/\{n\}/g, cp.name), tp]); // vorgelesen ohne „(Bot)“
     }
+    if (N.settings.voice) later(() => VOICE.say(said), land * 1000 + 250);
   }
   $('g-controls').classList.toggle('hidden', !mine || over || draft || N.sub === 'farkle' || N.must || nudgeOn);
   const left = N.dice.length - picked.length;
@@ -3454,8 +3464,10 @@ function renderGame() {
   // Rangliste: wer die meisten Punkte hat, steht oben (im Team-Modus nach Teams, die Mitglieder darunter)
   const host = isHost(), tgt = N.settings.target;
   const kickBtn = p => host && p.id !== myId && !(team && p.bot) ? kickIcon(p) : '';
+  // Geschenk: wer beim nächsten Zug einen 7. Würfel bekommt
+  const giftBadge = p => !over && Array.isArray(N.gift) && N.gift.includes(p.id) ? '<span class="badge gift" title="Bekommt beim nächsten Zug einen 7. Würfel">🎁 7. Würfel</span>' : '';
   const who = (p, chips) => `${avHTML(p.av)}<span class="nm${p.bot ? ' bot' : ''}">${p.id === N.host ? CROWN : ''}${esc(pname(p))}${youTag(p)}</span>${chips ? myChips(p) : ''}${p.bot ? '' : netSlot(p.id)}<span class="sp"></span>` +
-    winBadge(p) + (!p.bot && !p.on ? '<span class="badge off">offline</span>' : '') + kickBtn(p) + bubHTML(p);
+    winBadge(p) + giftBadge(p) + (!p.bot && !p.on ? '<span class="badge off">offline</span>' : '') + kickBtn(p) + bubHTML(p);
   const ranks = (list, val) => { let r = 0, last = null; return list.map((x, k) => { const v = val(x); if (v !== last) { r = k + 1; last = v; } return r; }); };
   const anyPts = N.players.some(p => p.score > 0); // bei 0 Punkten für alle noch keine Platzierung zeigen
   const rk = r => anyPts ? `<span class="rk r${Math.min(r, 4)}" aria-label="Platz ${r}">${r}</span>` : '';
