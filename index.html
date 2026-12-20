@@ -122,6 +122,8 @@ button{font:700 1.0625rem "Alegreya Sans",system-ui,sans-serif;cursor:pointer}
 .b.small{min-height:2.75rem;padding:0 .875rem;font-size:.9375rem}
 .b:disabled{opacity:.4;cursor:default;transform:none}
 .b.wide{width:100%}
+a.b{display:flex;align-items:center;justify-content:center;gap:.5rem;text-decoration:none;font:700 1.0625rem "Alegreya Sans",system-ui,sans-serif;cursor:pointer;box-sizing:border-box}
+a.b svg{width:1.25rem;height:1.25rem;flex:none}
 .or{color:var(--muted);text-align:center;font-size:.9375rem}
 .msg{background:rgba(0,0,0,.28);border-radius:.75rem;padding:.625rem .875rem;margin:0;font-size:.9375rem}
 .msg:empty{display:none}
@@ -593,6 +595,8 @@ button.fxc{cursor:pointer}
         <button class="b alt" type="submit">Beitreten</button>
       </form>
       <p class="msg" id="h-msg" role="status"></p>
+      <a class="b alt wide hidden" id="h-pc" href="Wuerfeltaverne.exe" download="Wuerfeltaverne.exe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Für Windows herunterladen</a>
+      <p class="lbl apphint hidden" id="h-pchint">Datei öffnen – danach liegt die Würfeltaverne auf deinem Desktop. Warnt Windows, klick auf <b>„Weitere Informationen“</b> und dann <b>„Trotzdem ausführen“</b>.</p>
       <button class="b alt wide hidden" id="h-install" type="button">Als App installieren</button>
       <p class="lbl apphint hidden" id="h-ioshint">Als App: Tippe unten auf <b>Teilen</b> und dann auf <b>„Zum Home-Bildschirm“</b>.</p>
       <p class="lbl verl" id="h-ver"></p>
@@ -1358,7 +1362,7 @@ function fixSeats() {
 /* ================= Netz (MQTT-Vermittler) ================= */
 const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
 const ROOT = 'wuerfeltaverne-q8z2/';
-const VER = '2026-12-20c'; // Spielversion: bei jeder Änderung hochzählen, damit man sieht, ob alle dieselbe haben
+const VER = '2026-12-20d'; // Spielversion: bei jeder Änderung hochzählen, damit man sieht, ob alle dieselbe haben
 let net = null;   // {role, code, clients, up, hostAlive, timers…}
 let N = null;     // Spielstand (beim Gastgeber das Original, bei Gästen die letzte Kopie)
 let msg = '';
@@ -3931,9 +3935,13 @@ $('h-ver').textContent = 'Spielversion ' + VER;
 // ---------- Als App ----------
 // Der Helfer (sw.js) macht das Spiel installierbar und holt die Seite immer frisch – nur auf echten Webseiten, nicht als Datei
 if ('serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
-const asApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const inPcApp = /WuerfeltaverneApp\//.test(navigator.userAgent); // die Windows-App meldet sich so
+const asApp = () => inPcApp || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+// Windows-PC oder -Laptop: Download der Windows-App statt Browser-Installation
+const isWinPC = !inPcApp && (navigator.userAgentData ? navigator.userAgentData.platform === 'Windows' : /Windows NT/.test(navigator.userAgent));
+if (isWinPC) { $('h-pc').classList.remove('hidden'); $('h-pchint').classList.remove('hidden'); }
 let installEv = null;
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; if (!asApp()) $('h-install').classList.remove('hidden'); }); // Chrome, Edge, Android
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; if (!asApp() && !isWinPC) $('h-install').classList.remove('hidden'); }); // Chrome, Edge, Android, Mac
 addEventListener('appinstalled', () => { installEv = null; $('h-install').classList.add('hidden'); });
 $('h-install').addEventListener('click', async () => {
   if (!installEv) return;
