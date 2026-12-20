@@ -55,6 +55,8 @@ h2{font:400 1.75rem/1.1 "Pirata One",Georgia,serif;margin:0;color:var(--brass)}
 .tag{color:var(--muted);margin:0}
 .tag.small{font-size:.9375rem}
 .hidden{display:none!important}
+.verbar{display:flex;align-items:center;justify-content:space-between;gap:.5rem .875rem;flex-wrap:wrap;margin:0 0 1rem;padding:.625rem .875rem;border-radius:.875rem;background:rgba(255,138,122,.14);border:1px solid rgba(255,138,122,.45);font-weight:600;line-height:1.35}
+.verl{text-align:center;font-size:.8125rem;opacity:.7;margin:0}
 .panel{background:var(--wood);border-radius:1.375rem;padding:clamp(1rem,3vw,1.5rem);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 .875rem 1.875rem rgba(0,0,0,.35)}
 /* Eine Spalte auf Handys und Tablets im Hochformat, zwei Spalten auf breiten Bildschirmen */
 .grid2{display:grid;grid-template-columns:minmax(0,1fr);gap:1.25rem;align-items:start}
@@ -561,7 +563,7 @@ button.fxc{cursor:pointer}
       <div class="vol"><button class="snd" id="snd" type="button" aria-pressed="true" aria-label="Soundeffekte"></button><input type="range" id="snd-vol" min="0" max="100" step="5" aria-label="Lautstärke Soundeffekte"></div>
     </div>
   </header>
-
+  <div class="verbar hidden" id="verbar" role="alert"><span id="ver-t"></span><button class="b small" id="ver-r" type="button">Jetzt neu laden</button></div>
   <!-- Startseite -->
   <section id="v-home" class="hero">
     <div class="tray" title="Tippen zum Würfeln"><div class="hint">Tippen zum Würfeln</div><div class="field" id="demo"></div></div>
@@ -581,6 +583,7 @@ button.fxc{cursor:pointer}
         <button class="b alt" type="submit">Beitreten</button>
       </form>
       <p class="msg" id="h-msg" role="status"></p>
+      <p class="lbl verl" id="h-ver"></p>
     </div>
   </section>
 
@@ -1343,6 +1346,7 @@ function fixSeats() {
 /* ================= Netz (MQTT-Vermittler) ================= */
 const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
 const ROOT = 'wuerfeltaverne-q8z2/';
+const VER = '2026-12-20b'; // Spielversion: bei jeder Änderung hochzählen, damit man sieht, ob alle dieselbe haben
 let net = null;   // {role, code, clients, up, hostAlive, timers…}
 let N = null;     // Spielstand (beim Gastgeber das Original, bei Gästen die letzte Kopie)
 let msg = '';
@@ -1508,7 +1512,8 @@ function hostNet(me) {
 function push() {
   if (!isHost()) return;
   N.v++;
-  for (const p of N.players) p.on = !!p.bot || p.id === myId || Date.now() - p.seen < 15000;
+  N.ver = VER;
+  for (const p of N.players) { p.on = !!p.bot || p.id === myId || Date.now() - p.seen < 15000; if (p.id === myId) p.ver = VER; }
   // Sanduhr für die Gäste: wie viel Zeit noch bleibt (tl) und wie lange die Würfel noch rollen (tp – solange steht die Uhr)
   const now = Date.now();
   N.tl = N.dl ? Math.max(0, N.dl - now) : 0; N.tp = N.dl ? Math.max(0, (net.pause || 0) - now) : 0;
@@ -1534,7 +1539,8 @@ function hostTick(me) {
   }
   if (N.phase === 'draft') {
     const d = drafter(), wait = Date.now() - (N.dt || 0);
-    if (d && !d.bot && d.id !== myId && (!d.on || Date.now() - d.seen > 15000) && wait > 8000) { autoDraft(); return; }
+    // Ohne Zeitlimit wählt das Spiel nie für jemanden – außer er ist weg (25 s kein Lebenszeichen, nach dem Schließen 10 s)
+    if (d && !d.bot && d.id !== myId && Date.now() - d.seen > 25000 && wait > 8000) { autoDraft(); return; }
   }
   if (changed) push();
   botKick(); // falls ein Bot-Zug hängen geblieben ist (z. B. nach dem Neuladen)
@@ -1546,17 +1552,18 @@ function fromPlayer(m) {
   if (m.aid) { if (seen.has(m.aid)) return; seen.add(m.aid); if (seen.size > 800) seen.clear(); }
   const p = N.players.find(q => q.id === id);
   if (m.t === 'hello') {
-    const name = censor(clip(m.name) || 'Spieler'), av = avOk(m.av);
-    if (p) { p.seen = Date.now(); if (p.name !== name || p.av !== av) { p.name = name; p.av = av; push(); } else if (!p.on) push(); return; }
+    const name = censor(clip(m.name) || 'Spieler'), av = avOk(m.av), ver = clip(m.ver, 16);
+    if (p) { p.seen = Date.now(); if (p.name !== name || p.av !== av || p.ver !== ver) { p.name = name; p.av = av; p.ver = ver; push(); } else if (!p.on) push(); return; }
     if (N.phase === 'lobby' && seats() < capacity()) {
       const t = isTeam() ? Math.max(0, openTeam()) : 0;
-      N.players.push({ id, name, av, ld: [], score: 0, wins: 0, team: t, slot: isTeam() ? Math.max(0, freeSlot(t)) : 0, seen: Date.now() });
+      N.players.push({ id, name, av, ver, ld: [], score: 0, wins: 0, team: t, slot: isTeam() ? Math.max(0, freeSlot(t)) : 0, seen: Date.now() });
       balance(); push();
     } else push(); // voll oder Spiel läuft: der andere sieht es am Stand
     return;
   }
   if (!p) return;
-  const wasOff = !p.on; p.seen = Date.now();
+  const ver = clip(m.ver, 16), wasOff = !p.on || p.ver !== ver; // (auch eine andere Spielversion sollen gleich alle sehen)
+  p.seen = Date.now(); p.ver = ver;
   if (m.t === 'bye') { removePlayer(id, `${p.name} hat den Tisch verlassen.`); return; }
   if (m.t === 'seat') { if (!setSeat(id, m.team, m.slot) && wasOff) push(); return; }
   if (m.t === 'drop') { p.seen = Date.now() - 15000; push(); return; } // offline; nach 10 s ohne Rückkehr wird der Zug übersprungen
@@ -1764,6 +1771,7 @@ function finish(p) {
   N.phase = 'over'; N.winner = p.id; N.wteam = team ? p.team : -1; N.dl = 0; N.ap = '';
   for (const q of N.players) if (team ? q.team === p.team : q === p) q.wins = (q.wins | 0) + 1; // Siege in dieser Lobby
   N.endq = [Math.random() * WIN_Q.length | 0, Math.random() * LOSE_Q.length | 0]; // Sprüche für Sieger und Verlierer
+  N.endt = [WIN_Q[N.endq[0]], LOSE_Q[N.endq[1]]]; // … mit Wortlaut, damit alle denselben sehen
   N.hon = honors();
   push();
 }
@@ -1824,6 +1832,9 @@ function farkle() {
     N.trecent = [q, ...(N.trecent || [])].slice(0, 6);
     N.taunt = { id: opp[Math.random() * opp.length | 0].id, q, k: N.rollId };
   }
+  // Den genauen Wortlaut mitschicken: So sehen und hören alle Geräte dieselben Sätze
+  const tq = N.taunt ? N.players.find(x => x.id === N.taunt.id) : null;
+  N.say = { k: N.rollId, c: CURSES[c] || CURSES[0], t: tq ? TAUNTS[N.taunt.q] || '' : '', h: tq ? ['Ha!', 'Hehe!', 'Pah!', 'Hoho!'][N.taunt.q % 4] : '', id: tq ? tq.id : '' };
   let t = `${pname(p)} hat Pech: keine Punkte${N.turnPts ? ` – ${N.turnPts} sind weg` : ''}.`;
   const keep = N.safe | 0, pen = N.aon ? 500 : 0;
   if (keep || pen) {
@@ -1885,7 +1896,7 @@ function startGame() {
     N.players = order;
   }
   Object.assign(N, { phase: 'play', winner: null, wteam: -1, log: '', cur: N.starter % N.players.length, rollId: N.rollId + 1,
-    gift: [], taunt: null, endq: null, gid: (N.gid | 0) + 1, pool: [], dord: [], dp: 0, dice: [], sel: [], kept: [], turnPts: 0 });
+    gift: [], taunt: null, say: null, endq: null, endt: null, gid: (N.gid | 0) + 1, pool: [], dord: [], dp: 0, dice: [], sel: [], kept: [], turnPts: 0 });
   N.starter++;
   if (ldOn()) { // gezinkte Würfel: erst sucht sich reihum jeder welche aus
     const L = N.players.length, per = L <= 8 ? 2 : 1, all = SPEC.map((_, i) => i);
@@ -1924,7 +1935,7 @@ function draftPick(p) { // was ein Bot nimmt (oder wer zu lange braucht)
 function autoDraft() { const p = drafter(); if (p && N.pool.length) doDraft(p.id, draftPick(p)); }
 function toLobby(text) {
   clearTimeout(net.next); clearTimeout(net.clock); clearTimeout(net.botT); net.botKey = '';
-  Object.assign(N, { phase: 'lobby', log: text || '', winner: null, wteam: -1, tpts: [0, 0, 0, 0], pool: [], dord: [], dp: 0, dice: [], sel: [], kept: [], taunt: null, endq: null, gift: [],
+  Object.assign(N, { phase: 'lobby', log: text || '', winner: null, wteam: -1, tpts: [0, 0, 0, 0], pool: [], dord: [], dp: 0, dice: [], sel: [], kept: [], taunt: null, say: null, endq: null, endt: null, gift: [],
     sub: 'start', turnPts: 0, ap: '', dl: 0, hon: null });
   for (const p of N.players) { p.score = 0; p.ld = []; }
   balance(); push();
@@ -2194,7 +2205,7 @@ function joinLobby(code, carry) {
     if (net === me && !me.got) setMsg(me.up ? 'Diese Lobby gibt es nicht (mehr). Prüfe den Code oder lass dir einen neuen Link schicken.' : 'Keine Verbindung zum Online-Dienst. Prüfe dein Internet – es wird weiter versucht.');
   }, 9000);
 }
-function send(o) { if (net) pub(ROOT + net.code + '/p', Object.assign({ id: myId, name: myName, av: myAv, aid: rid() }, o)); }
+function send(o) { if (net) pub(ROOT + net.code + '/p', Object.assign({ id: myId, name: myName, av: myAv, aid: rid(), ver: VER }, o)); }
 function hello() { send({ t: 'hello' }); }
 
 function cleanState(m) {
@@ -2212,11 +2223,11 @@ function cleanState(m) {
   const s = m.settings || {};
   const teams = Math.min(4, Math.max(2, n(s.teams, 4) || 2));
   return {
-    sid: String(m.sid), v: n(m.v, 1e9), phase: ['lobby', 'draft', 'play', 'over'].includes(m.phase) ? m.phase : 'lobby',
+    sid: String(m.sid), ver: clip(m.ver, 16), v: n(m.v, 1e9), phase: ['lobby', 'draft', 'play', 'over'].includes(m.phase) ? m.phase : 'lobby',
     settings: { max: Math.min(16, Math.max(2, n(s.max, 16))), target: n(s.target) || 4000, joker: n(s.joker, 3),
       mode: s.mode === 'team' ? 'team' : 'normal', teams, per: Math.min(Math.floor(16 / teams), Math.max(1, n(s.per, 8))), lvl: LEVELS[s.lvl] ? s.lvl : 'medium', loaded: s.loaded ? 1 : 0,
       time: n(s.time, 3), voice: s.voice === 0 ? 0 : 1, throw: s.throw === 0 ? 0 : 1 },
-    players: m.players.slice(0, 16).map(p => ({ id: clip(p.id, 24), name: clip(p.name) || 'Spieler', score: n(p.score), on: p.on !== false,
+    players: m.players.slice(0, 16).map(p => ({ id: clip(p.id, 24), ver: clip(p.ver, 16), name: clip(p.name) || 'Spieler', score: n(p.score), on: p.on !== false,
       bot: LEVELS[p.bot] ? p.bot : '', auto: !!p.auto, team: n(p.team, 3), slot: n(p.slot, 15), wins: n(p.wins, 9999), av: avOk(p.av), mute: p.mute ? 1 : 0, nothrow: p.nothrow ? 1 : 0,
       ld: Array.isArray(p.ld) ? p.ld.slice(0, 2).map(typ).filter(t => t >= 0) : [] })),
     host: clip(m.host, 24), cur: n(m.cur, 15), dice: Array.isArray(m.dice) ? m.dice.slice(0, 7).map(die) : [],
@@ -2225,7 +2236,8 @@ function cleanState(m) {
     turnPts: n(m.turnPts), rollId: n(m.rollId, 1e9), sub: ['start', 'choose', 'farkle', 'shield'].includes(m.sub) ? m.sub : 'start',
     log: clip(m.log, 240), winner: m.winner ? clip(m.winner, 24) : null,
     tpts: [0, 1, 2, 3].map(i => n(Array.isArray(m.tpts) ? m.tpts[i] : 0)), wteam: [0, 1, 2, 3].includes(m.wteam) ? m.wteam : -1,
-    curse: Math.min(CURSES.length - 1, n(m.curse, 99)),
+    curse: Math.min(CURSES.length - 1, n(m.curse, 9999)),
+    say: m.say && typeof m.say === 'object' ? { k: n(m.say.k, 1e9), c: clip(m.say.c, 200), t: clip(m.say.t, 200), h: clip(m.say.h, 12), id: clip(m.say.id, 24) } : null,
     // gezinkte Würfel
     pool: Array.isArray(m.pool) ? [...new Set(m.pool.map(typ).filter(t => t >= 0))] : [],
     dord: Array.isArray(m.dord) ? m.dord.slice(0, 40).map(x => clip(x, 24)) : [], dp: n(m.dp, 40),
@@ -2233,36 +2245,43 @@ function cleanState(m) {
     safe: n(m.safe), aon: m.aon ? 1 : 0, shUsed: m.shUsed ? 1 : 0, must: m.must ? 1 : 0, nudge: n(m.nudge, 3), setN: n(m.setN, 99), six: n(m.six, 99),
     gifted: m.gifted ? 1 : 0, gift: Array.isArray(m.gift) ? [...new Set(m.gift.slice(0, 16).map(x => clip(x, 24)).filter(Boolean))] : [], mod: n(m.mod, 1e6), rolls: n(m.rolls, 1e6),
     // Hohn, Sprüche am Ende, Chat
-    taunt: m.taunt && typeof m.taunt === 'object' ? { id: clip(m.taunt.id, 24), q: Math.min(TAUNTS.length - 1, n(m.taunt.q, 99)), k: n(m.taunt.k, 1e9) } : null,
-    endq: Array.isArray(m.endq) ? [n(m.endq[0], 99), n(m.endq[1], 99)] : null, gid: n(m.gid, 1e9),
+    taunt: m.taunt && typeof m.taunt === 'object' ? { id: clip(m.taunt.id, 24), q: Math.min(TAUNTS.length - 1, n(m.taunt.q, 9999)), k: n(m.taunt.k, 1e9) } : null,
+    endq: Array.isArray(m.endq) ? [n(m.endq[0], 9999), n(m.endq[1], 9999)] : null, endt: Array.isArray(m.endt) ? [clip(m.endt[0], 200), clip(m.endt[1], 200)] : null, gid: n(m.gid, 1e9),
     // Sanduhr, Bot springt ein, großer Moment, Ehrentitel
     tl: n(m.tl, 600000), tp: n(m.tp, 10000), tmax: n(m.tmax, 600000), ap: clip(m.ap, 24),
     big: m.big && typeof m.big === 'object' ? { k: n(m.big.k, 1e9), id: clip(m.big.id, 24), kind: BIG[m.big.kind] ? m.big.kind : 'huge', pts: n(m.big.pts) } : null,
-    hon: Array.isArray(m.hon) ? m.hon.slice(0, 16).filter(Array.isArray).map(h => [clip(h[0], 24), Math.min(HON.length - 1, n(h[1], 99)), Math.max(0, Math.min(1e7, Number(h[2]) || 0))]) : null,
+    hon: Array.isArray(m.hon) ? m.hon.slice(0, 16).filter(Array.isArray).map(h => [clip(h[0], 24), Math.min(HON.length - 1, n(h[1], 9999)), Math.max(0, Math.min(1e7, Number(h[2]) || 0))]) : null,
     chat: Array.isArray(m.chat) ? m.chat.slice(-20).map(e => ({ k: n(e && e.k, 1e9), id: clip(e && e.id, 24), nm: clip(e && e.nm, 24) || '?', av: avOk(e && e.av),
-      q: e && Number.isInteger(e.q) && e.q >= 0 && e.q < CHAT.length ? e.q : -1, tn: clip(e && e.tn, 24), x: clip(e && e.x, 80) })) : []
+      q: e && Number.isInteger(e.q) && e.q >= 0 && e.q < 10000 ? e.q : -1, s: clip(e && e.s, 160), tn: clip(e && e.tn, 24), x: clip(e && e.x, 80) })) : []
   };
 }
 
 /* ---------- Aktionen (von beiden Seiten) ---------- */
+// Gast: Nach „Würfeln“, „Sichern“ usw. auf die Antwort des Gastgebers warten (höchstens 3 s) – so geht nichts doppelt raus
+let actWait = null, draftWait = null;
+const actKey = () => N ? [N.rollId, N.mod | 0, N.cur, N.sub, N.nudge | 0].join(':') : '';
+const busyAct = () => !!actWait && !!net && !isHost() && actWait.k === actKey() && Date.now() - actWait.t < 3000;
+const busyDraft = () => !!draftWait && !!net && !isHost() && !!N && draftWait.dp === N.dp && Date.now() - draftWait.t < 3000;
 function myTurn() { return N && N.phase === 'play' && N.players[N.cur] && N.players[N.cur].id === myId && N.ap !== myId && (isHost() || net.hostAlive !== false); }
 function doAction(a, extra = {}) {
   if (!N || !net) return;
   if (a === 'draft') { // gezinkten Würfel nehmen
     const d = drafter();
     if (!d || d.id !== myId) return;
-    if (isHost()) doDraft(myId, extra.k); else send({ t: 'act', a, k: extra.k, dp: N.dp });
+    if (isHost()) doDraft(myId, extra.k);
+    else { if (busyDraft()) return; send({ t: 'act', a, k: extra.k, dp: N.dp }); draftWait = { dp: N.dp, t: Date.now() }; render(); later(render, 3100); }
     return;
   }
   if (!myTurn()) return;
   const m = Object.assign({ a, sel: localSel.slice(), rollId: N.rollId }, extra);
-  if (isHost()) act(myId, m); else send(Object.assign({ t: 'act' }, m));
+  if (isHost()) act(myId, m);
+  else { if (busyAct()) return; send(Object.assign({ t: 'act' }, m)); actWait = { k: actKey(), t: Date.now() }; render(); later(render, 3100); }
 }
 // Antippen eines Würfels. Ein Tippen, das doppelt ankommt (manche Tablets melden es zweimal), und Tippen auf einen
 // Würfel, der noch durch die Luft fliegt, zählen nicht – sonst springt die Auswahl gleich wieder zurück.
-let lastTap = { i: -1, t: 0 }, rollT0 = 0, selQ = 0, selMod = 0;
+let lastTap = { i: -1, t: 0 }, rollT0 = 0, selQ = Date.now(), selMod = 0; // selQ zählt weiter, auch nach dem Neuladen der Seite
 function toggleDie(i) {
-  if (!myTurn() || N.sub !== 'choose' || !N.dice[i]) return;
+  if (!myTurn() || N.sub !== 'choose' || !N.dice[i] || busyAct()) return;
   const now = Date.now();
   if (now < rollT0 + 350) return;
   if ((nudgeOn || N.must) && N.nudge > 0) { if (canNudge(i)) { nudgeI = i; SFX.play('pick'); render(); } return; } // Schubser: Ziel wählen
@@ -2288,7 +2307,7 @@ function addChat(id, m) {
   if (q >= 0 && CHAT[q].to && !to) return;
   p.lc = now; stat(p).chat++;
   N.chatK = (N.chatK | 0) + 1;
-  N.chat = [...(N.chat || []), { k: N.chatK, id, nm: pname(p), av: p.av | 0, q, tn: to ? pname(to) : '', x }].slice(-20);
+  N.chat = [...(N.chat || []), { k: N.chatK, id, nm: pname(p), av: p.av | 0, q, s: q >= 0 ? CHAT[q].s : '', tn: to ? pname(to) : '', x }].slice(-20);
   push();
 }
 let lastChat = 0, chatTo = '';
@@ -2944,26 +2963,39 @@ const later = (f, ms) => setTimeout(f, ms);
 const VOICE = (() => {
   const ss = window.speechSynthesis;
   if (!ss || !window.SpeechSynthesisUtterance) return { say() {}, unlock() {} };
-  let voice = null, unlocked = false;
+  let voice = null, unlocked = false, queue = [], cur = null, busy = false, guard = 0;
   const pickV = () => {
     const vs = ss.getVoices() || [];
     voice = vs.find(v => /^de/i.test(v.lang) && /google|anna|petra|markus|helena|katja|hedda|stefan|conrad|killian/i.test(v.name)) || vs.find(v => /^de/i.test(v.lang)) || null;
   };
   pickV();
   if (ss.addEventListener) ss.addEventListener('voiceschanged', pickV); else ss.onvoiceschanged = pickV;
+  // Die Sätze laufen nacheinander durch eine Warteschlange. Früher hat ein neuer Satz den alten abgebrochen
+  // (und Safari verschluckt einen Satz, der direkt nach dem Abbrechen kommt) – dadurch fehlten manchmal Sätze.
+  function next() {
+    clearTimeout(guard);
+    const it = queue.shift();
+    if (!it || !SFX.on || !SFX.sfxVol || document.hidden) { queue = []; cur = null; busy = false; return; }
+    busy = true;
+    try {
+      const u = new SpeechSynthesisUtterance(it[0]);
+      u.lang = 'de-DE'; if (voice) u.voice = voice;
+      u.volume = Math.min(1, SFX.sfxVol / 100); u.rate = 1.05; u.pitch = it[1];
+      cur = u; // festhalten – sonst räumt Chrome den Satz manchmal mittendrin weg
+      u.onend = u.onerror = () => { if (cur !== u) return; cur = null; setTimeout(next, 80); };
+      if (ss.paused) ss.resume();
+      ss.speak(u);
+      // Meldet das Gerät nie „fertig“ (kommt vor), geht es nach einer großzügigen Zeit trotzdem weiter
+      guard = setTimeout(() => { if (cur !== u) return; cur = null; try { ss.cancel(); } catch (e) {} setTimeout(next, 200); }, 4000 + it[0].length * 110);
+    } catch (e) { cur = null; setTimeout(next, 80); }
+  }
   return {
     unlock() { if (unlocked) return; unlocked = true; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; ss.speak(u); } catch (e) {} }, // iPhone/iPad: erst nach einer Berührung erlaubt
     say(parts) { // parts: [[Text, Tonhöhe], …] – wird nacheinander gesprochen
       if (!SFX.on || !SFX.sfxVol || document.hidden) return;
-      try {
-        ss.cancel();
-        for (const [text, pitch] of parts) {
-          const u = new SpeechSynthesisUtterance(text);
-          u.lang = 'de-DE'; if (voice) u.voice = voice;
-          u.volume = Math.min(1, SFX.sfxVol / 100); u.rate = 1.05; u.pitch = pitch;
-          ss.speak(u);
-        }
-      } catch (e) {}
+      queue.push(...parts);
+      while (queue.length > 6) queue.shift(); // nicht ewig hinterherreden
+      if (!busy) next();
     }
   };
 })();
@@ -3116,8 +3148,26 @@ let drawnRoll = -1, drawnKey = '';
 let bubs = {}, bubK = { f: '', t: '', s: '', c: 0, sid: '' };
 const fmt = v => (v | 0).toLocaleString('de-DE');
 let view = 'home';
+// Haben alle dieselbe Spielversion? Sonst kann es Fehler geben (z. B. nach einem Update auf GitHub mit alter Seite im Speicher)
+function paintVer() {
+  let t = '', btn = false;
+  if (net && N && N.players.some(p => p.id === myId)) {
+    const others = N.players.filter(p => !p.bot && p.id !== myId), names = ps => ps.map(p => p.name).join(', ');
+    if (isHost()) {
+      const newer = others.filter(p => p.ver && p.ver > VER), old = others.filter(p => p.ver !== VER && !(p.ver && p.ver > VER));
+      if (newer.length) { t = `Du hast eine ältere Spielversion als ${names(newer)}. Lade die Seite neu – die Lobby bleibt erhalten.`; btn = true; }
+      else if (old.length) t = `${names(old)} ${old.length > 1 ? 'haben' : 'hat'} eine alte Spielversion und sollte${old.length > 1 ? 'n' : ''} die Seite neu laden (Strg + F5, am Mac Cmd + Shift + R) – sonst kann es Fehler geben.`;
+    } else if (N.ver !== VER) {
+      if (!N.ver || N.ver < VER) t = 'Der Gastgeber hat eine ältere Spielversion. Er sollte die Seite neu laden – sonst kann es Fehler geben.';
+      else { t = 'Du hast eine ältere Spielversion als der Gastgeber. Bitte lade die Seite neu – du bleibst in der Lobby.'; btn = true; }
+    }
+  }
+  $('verbar').classList.toggle('hidden', !t);
+  if ($('ver-t').textContent !== t) $('ver-t').textContent = t;
+  $('ver-r').classList.toggle('hidden', !btn);
+}
 function render() {
-  const inGame = N && N.players.some(p => p.id === myId);
+  paintVer();  const inGame = N && N.players.some(p => p.id === myId);
   view = !net || !N ? 'home' : N.phase === 'lobby' ? (inGame ? 'lobby' : 'home') : 'game';
   $('v-home').classList.toggle('hidden', view !== 'home');
   $('v-lobby').classList.toggle('hidden', view !== 'lobby');
@@ -3302,7 +3352,8 @@ function renderDraft() {
   const cards = pool.map(t => `<button class="card${t === draftSel ? ' on' : ''}" type="button" data-pick="${t}" style="${spVars(t)}" aria-pressed="${t === draftSel}">` +
     `${spDie(t)}<span class="ct"><b>${SPEC[t].n}</b><small>${catShort(t)}</small></span></button>`).join('');
   const info = draftSel >= 0 ? specInfo(draftSel) : '<p class="lbl dhint">Tippe auf einen Würfel, um zu sehen, was er kann.</p>';
-  const take = mineD ? `<button class="b wide" id="d-take" type="button"${draftSel < 0 ? ' disabled' : ''}>${draftSel >= 0 ? `${SPEC[draftSel].ic} ${esc(SPEC[draftSel].n)} nehmen` : 'Erst einen Würfel antippen'}</button>` : '';
+  const waitD = mineD && busyDraft();
+  const take = waitD ? '<button class="b wide" id="d-take" type="button" disabled>Wird genommen …</button>' : mineD ? `<button class="b wide" id="d-take" type="button"${draftSel < 0 ? ' disabled' : ''}>${draftSel >= 0 ? `${SPEC[draftSel].ic} ${esc(SPEC[draftSel].n)} nehmen` : 'Erst einen Würfel antippen'}</button>` : '';
   const mineL = me && me.ld && me.ld.length ? `<div class="dmine"><span class="lbl">Deine gezinkten Würfel:</span>${me.ld.map(spChip).join('')}</div>` : '';
   const h = `<div class="dhead"><h2>Gezinkte Würfel</h2><span class="lbl">${per === 2 ? 'Jeder nimmt zwei' : 'Jeder nimmt einen'} · ${pool.length} übrig</span></div>` +
     `<div class="dwho">${who}</div><div class="dorder" aria-label="Reihenfolge">${order}</div>` +
@@ -3435,27 +3486,30 @@ function renderGame() {
   const now = Date.now();
   if (bKey && bKey[0] === 'f' && bubK.f !== N.sid + ':' + bKey) {
     bubK.f = N.sid + ':' + bKey;
-    bubs[cp.id] = { kind: 'curse', head: 'Sakra!', text: CURSES[N.curse] || CURSES[0], t0: now + land * 1000, dur: 7500 };
-    // Vorlesen (Einstellung des Gastgebers): an = alle hören den Spruch, aus = niemand
+    // Der Gastgeber schickt den genauen Wortlaut mit – so sehen und hören alle dieselben Sätze (auch bei anderer Spielversion)
+    const S = N.say && N.say.k === N.rollId ? N.say : null;
+    const curseTx = S ? S.c : CURSES[N.curse] || CURSES[0];
+    bubs[cp.id] = { kind: 'curse', head: 'Sakra!', text: curseTx, t0: now + land * 1000, dur: 7500 };
     // Jeder Spieler hat seine eigene Stimmlage; der Hohn kommt gleich nach dem Sakra-Spruch
     const pitchOf = id => 0.75 + hash01([...String(id)].reduce((a, ch) => Math.imul(a, 31) + ch.charCodeAt(0) | 0, 7)) * 0.5;
-    const said = [['Sakra! ' + (CURSES[N.curse] || CURSES[0]), pitchOf(cp.id)]];
-    const tq = N.taunt && N.taunt.k === N.rollId ? N.players.find(p => p.id === N.taunt.id) : null;
+    const said = [['Sakra! ' + curseTx, pitchOf(cp.id)]];
+    const tw = S ? (S.t && S.id ? { id: S.id, head: S.h || 'Ha!', line: S.t } : null)
+      : N.taunt && N.taunt.k === N.rollId ? { id: N.taunt.id, head: ['Ha!', 'Hehe!', 'Pah!', 'Hoho!'][N.taunt.q % 4], line: TAUNTS[N.taunt.q] || TAUNTS[0] } : null;
+    const tq = tw ? N.players.find(p => p.id === tw.id) : null;
     if (tq) {
-      const head = ['Ha!', 'Hehe!', 'Pah!', 'Hoho!'][N.taunt.q % 4], line = TAUNTS[N.taunt.q] || TAUNTS[0];
-      bubs[tq.id] = { kind: 'taunt', head, text: line.replace(/\{n\}/g, pname(cp)), t0: now + land * 1000 + 1800, dur: 6500 };
+      bubs[tq.id] = { kind: 'taunt', head: tw.head, text: tw.line.replace(/\{n\}/g, pname(cp)), t0: now + land * 1000 + 1800, dur: 6500 };
       let tp = pitchOf(tq.id); if (Math.abs(tp - said[0][1]) < 0.15) tp = said[0][1] >= 1 ? said[0][1] - 0.25 : said[0][1] + 0.25;
-      said.push([head + ' ' + line.replace(/\{n\}/g, cp.name), tp]); // vorgelesen ohne „(Bot)“
+      said.push([tw.head + ' ' + tw.line.replace(/\{n\}/g, cp.name), tp]); // vorgelesen ohne „(Bot)“
     }
     if (N.settings.voice) later(() => VOICE.say(said), land * 1000 + 250);
   }
   $('g-controls').classList.toggle('hidden', !mine || over || draft || N.sub === 'farkle' || N.must || nudgeOn);
   const left = N.dice.length - picked.length;
   $('g-roll').textContent = N.sub === 'start' ? 'Würfeln' : N.sub === 'shield' ? `Nochmal würfeln (${N.dice.length} Würfel)` : `Weiterwürfeln (${left === 0 ? baseHand(cp).length : left} Würfel)`;
-  $('g-roll').disabled = N.sub === 'choose' && s <= 0;
+  $('g-roll').disabled = busyAct() || (N.sub === 'choose' && s <= 0);
   $('g-bank').textContent = N.sub === 'shield' ? `Topf sichern: ${fmt(bc ? bc.total : N.turnPts)}` : s > 0 && bc ? `Sichern: ${fmt(bc.total)}` : 'Sichern';
   $('g-bank').classList.toggle('hidden', !(N.sub === 'choose' || (N.sub === 'shield' && N.turnPts > 0)));
-  $('g-bank').disabled = N.sub === 'choose' && s <= 0;
+  $('g-bank').disabled = busyAct() || (N.sub === 'choose' && s <= 0);
 
   const kh = N.kept.map(k => `<span class="grp">${k.d.map(flatHTML).join('')}<small>+${k.s}</small></span>`).join('');
   if ($('g-kept').dataset.h !== kh) { $('g-kept').innerHTML = kh || '<span class="lbl" style="font-weight:400">noch nichts</span>'; $('g-kept').dataset.h = kh; }
@@ -3537,7 +3591,8 @@ function renderEnd() {
   if (!key || endSeen === key) { el.classList.add('hidden'); el.dataset.h = ''; return; }
   const e = endTitle(), host = isHost();
   const q = Array.isArray(N.endq) ? N.endq : [0, 0];
-  const quote = e.good ? WIN_Q[q[0] % WIN_Q.length] : LOSE_Q[q[1] % LOSE_Q.length].replace(/\{w\}/g, e.wName);
+  const et = Array.isArray(N.endt) ? N.endt : [];
+  const quote = e.good ? et[0] || WIN_Q[q[0] % WIN_Q.length] : (et[1] || LOSE_Q[q[1] % LOSE_Q.length]).replace(/\{w\}/g, e.wName);
   const pts = e.team ? N.tpts[N.wteam] || 0 : (e.wins[0] ? e.wins[0].score : 0);
   const sub = e.team ? `Team ${N.wteam + 1} · ${fmt(pts)} Punkte` : `${esc(e.wName)} · ${fmt(pts)} Punkte`;
   const heroes = e.wins.slice(0, 4).map(p => `<span class="hero-av">${avHTML(p.av)}<small>${esc(pname(p))}</small></span>`).join('') + (e.wins.length > 4 ? `<span class="lbl">+${e.wins.length - 4}</span>` : '');
@@ -3572,7 +3627,7 @@ function renderEnd() {
 
 /* ---------- Mini-Chat ---------- */
 let chatOpen = false, chatSeen = 0;
-const chatText = e => e.q >= 0 && CHAT[e.q] ? CHAT[e.q].s.replace(/\{n\}/g, e.tn || '?') : e.x;
+const chatText = e => { const s = e.q >= 0 ? e.s || (CHAT[e.q] && CHAT[e.q].s) : ''; return s ? s.replace(/\{n\}/g, e.tn || '?') : e.x; }; // Wortlaut vom Gastgeber
 function renderChat() {
   const inside = !!(net && N && N.players.some(p => p.id === myId));
   $('chatbtn').classList.toggle('hidden', !inside);
@@ -3718,7 +3773,7 @@ document.addEventListener('click', e => {
   const inf = e.target.closest('[data-info]');
   if (inf) { showInfo(+inf.dataset.info); return; }
   const pk = e.target.closest('[data-pick]');
-  if (pk && N && N.phase === 'draft') { draftSel = +pk.dataset.pick; SFX.play('unpick'); render(); return; }
+  if (pk && N && N.phase === 'draft') { if (busyDraft()) return; draftSel = +pk.dataset.pick; SFX.play('unpick'); render(); return; }
   if (e.target.closest('#d-take') && draftSel >= 0) { doAction('draft', { k: draftSel }); return; }
   const nd = e.target.closest('[data-nudge]');
   if (nd && N) {
@@ -3860,6 +3915,8 @@ $('snd-vol').addEventListener('change', () => SFX.play('pick')); // Probeton in 
 paintSnd();
 
 $('g-roll').addEventListener('click', () => doAction('roll'));
+$('h-ver').textContent = 'Spielversion ' + VER;
+$('ver-r').addEventListener('click', () => location.replace(location.pathname + '?v=' + Date.now() + location.hash)); // ?v=… holt die Seite frisch statt aus dem Speicher
 $('g-bank').addEventListener('click', () => doAction('bank'));
 addEventListener('hashchange', fromHash);
 
