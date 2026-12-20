@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Würfeltaverne</title>
 <meta name="description" content="Würfeltaverne: das Würfelspiel Zehntausend online mit Freunden und Bots, allein oder in Teams. Lobby erstellen, per Link einladen, mit oder ohne Totenkopf-Joker.">
+<!-- Als App installierbar (Startbildschirm am Handy, eigenes Fenster am PC) -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f130d">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Würfeltaverne">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -57,6 +66,7 @@ h2{font:400 1.75rem/1.1 "Pirata One",Georgia,serif;margin:0;color:var(--brass)}
 .hidden{display:none!important}
 .verbar{display:flex;align-items:center;justify-content:space-between;gap:.5rem .875rem;flex-wrap:wrap;margin:0 0 1rem;padding:.625rem .875rem;border-radius:.875rem;background:rgba(255,138,122,.14);border:1px solid rgba(255,138,122,.45);font-weight:600;line-height:1.35}
 .verl{text-align:center;font-size:.8125rem;opacity:.7;margin:0}
+.apphint{text-align:center;font-weight:500;margin:0}
 .panel{background:var(--wood);border-radius:1.375rem;padding:clamp(1rem,3vw,1.5rem);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 .875rem 1.875rem rgba(0,0,0,.35)}
 /* Eine Spalte auf Handys und Tablets im Hochformat, zwei Spalten auf breiten Bildschirmen */
 .grid2{display:grid;grid-template-columns:minmax(0,1fr);gap:1.25rem;align-items:start}
@@ -583,6 +593,8 @@ button.fxc{cursor:pointer}
         <button class="b alt" type="submit">Beitreten</button>
       </form>
       <p class="msg" id="h-msg" role="status"></p>
+      <button class="b alt wide hidden" id="h-install" type="button">Als App installieren</button>
+      <p class="lbl apphint hidden" id="h-ioshint">Als App: Tippe unten auf <b>Teilen</b> und dann auf <b>„Zum Home-Bildschirm“</b>.</p>
       <p class="lbl verl" id="h-ver"></p>
     </div>
   </section>
@@ -1346,7 +1358,7 @@ function fixSeats() {
 /* ================= Netz (MQTT-Vermittler) ================= */
 const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
 const ROOT = 'wuerfeltaverne-q8z2/';
-const VER = '2026-12-20b'; // Spielversion: bei jeder Änderung hochzählen, damit man sieht, ob alle dieselbe haben
+const VER = '2026-12-20c'; // Spielversion: bei jeder Änderung hochzählen, damit man sieht, ob alle dieselbe haben
 let net = null;   // {role, code, clients, up, hostAlive, timers…}
 let N = null;     // Spielstand (beim Gastgeber das Original, bei Gästen die letzte Kopie)
 let msg = '';
@@ -3156,7 +3168,7 @@ function paintVer() {
     if (isHost()) {
       const newer = others.filter(p => p.ver && p.ver > VER), old = others.filter(p => p.ver !== VER && !(p.ver && p.ver > VER));
       if (newer.length) { t = `Du hast eine ältere Spielversion als ${names(newer)}. Lade die Seite neu – die Lobby bleibt erhalten.`; btn = true; }
-      else if (old.length) t = `${names(old)} ${old.length > 1 ? 'haben' : 'hat'} eine alte Spielversion und sollte${old.length > 1 ? 'n' : ''} die Seite neu laden (Strg + F5, am Mac Cmd + Shift + R) – sonst kann es Fehler geben.`;
+      else if (old.length) t = `${names(old)} ${old.length > 1 ? 'haben' : 'hat'} eine alte Spielversion und sollte${old.length > 1 ? 'n' : ''} die Seite neu laden (im Browser Strg + F5, am Mac Cmd + Shift + R; als App: schließen und neu öffnen) – sonst kann es Fehler geben.`;
     } else if (N.ver !== VER) {
       if (!N.ver || N.ver < VER) t = 'Der Gastgeber hat eine ältere Spielversion. Er sollte die Seite neu laden – sonst kann es Fehler geben.';
       else { t = 'Du hast eine ältere Spielversion als der Gastgeber. Bitte lade die Seite neu – du bleibst in der Lobby.'; btn = true; }
@@ -3916,6 +3928,22 @@ paintSnd();
 
 $('g-roll').addEventListener('click', () => doAction('roll'));
 $('h-ver').textContent = 'Spielversion ' + VER;
+// ---------- Als App ----------
+// Der Helfer (sw.js) macht das Spiel installierbar und holt die Seite immer frisch – nur auf echten Webseiten, nicht als Datei
+if ('serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+const asApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let installEv = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; if (!asApp()) $('h-install').classList.remove('hidden'); }); // Chrome, Edge, Android
+addEventListener('appinstalled', () => { installEv = null; $('h-install').classList.add('hidden'); });
+$('h-install').addEventListener('click', async () => {
+  if (!installEv) return;
+  const e = installEv; installEv = null;
+  try { await e.prompt(); await e.userChoice; } catch (err) {}
+  $('h-install').classList.add('hidden');
+});
+// iPhone und iPad: Dort gibt es keinen Knopf, man installiert über „Teilen“ (iPads melden sich als Mac mit Touchscreen)
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+if (isIOS && !asApp()) $('h-ioshint').classList.remove('hidden');
 $('ver-r').addEventListener('click', () => location.replace(location.pathname + '?v=' + Date.now() + location.hash)); // ?v=… holt die Seite frisch statt aus dem Speicher
 $('g-bank').addEventListener('click', () => doAction('bank'));
 addEventListener('hashchange', fromHash);
